@@ -250,6 +250,11 @@ export function RutaDetalleView({ setActive, rutaId, onSelectLeccion }: RutaDeta
                   }}>
                     {idx + 1}. {tema.nombre}
                   </span>
+                  {tema.modulo_titulo && (
+                    <span style={{ fontSize: 11, color: '#64748B', display: 'block', marginTop: 2 }}>
+                      {tema.modulo_titulo} {tema.tipo === 'minijuego' ? '• 🎮 Minijuego' : tema.tipo === 'boss' ? '• 🏆 Examen Final' : ''}
+                    </span>
+                  )}
                 </div>
               </div>
               

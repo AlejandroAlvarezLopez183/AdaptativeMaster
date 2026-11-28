@@ -294,22 +294,28 @@ function ChapterHeader({ chapter, isFirst }: { chapter: Chapter; isFirst: boolea
     <div style={{ display: "flex", flexDirection: "row", alignItems: "center", marginRight: 32, marginLeft: isFirst ? 0 : 48, position: "relative" }}>
       <div style={{
         background: "#FFFFFF", border: `1px solid #E2E8F0`,
-        borderRadius: 14, padding: "14px 28px", textAlign: "center", position: "relative", overflow: "hidden",
-        whiteSpace: "nowrap", boxShadow: "0 1px 3px rgba(0,0,0,0.03)"
+        borderRadius: 14, padding: "14px 24px", textAlign: "left", position: "relative", overflow: "hidden",
+        whiteSpace: "nowrap", boxShadow: "0 1px 3px rgba(0,0,0,0.03)", maxWidth: 320
       }}>
-        <p style={{
-          fontFamily: "'Open Sans', system-ui, sans-serif", fontSize: 10, color: chapter.color,
-          letterSpacing: "0.08em", textTransform: "uppercase", fontWeight: 700, margin: "0 0 4px", position: "relative",
-        }}>
-          Sección {chapter.id}
-        </p>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+          <span style={{
+            fontFamily: "'Open Sans', system-ui, sans-serif", fontSize: 10, color: chapter.color,
+            background: `${chapter.color}18`, padding: "2px 8px", borderRadius: 6,
+            letterSpacing: "0.08em", textTransform: "uppercase", fontWeight: 700
+          }}>
+            Módulo {chapter.id}
+          </span>
+        </div>
         <h3 style={{
-          fontFamily: "'Open Sans', system-ui, sans-serif", fontSize: 16, fontWeight: 700,
-          color: "#0F172A", margin: "0 0 2px", letterSpacing: "-0.01em", position: "relative",
+          fontFamily: "'Open Sans', system-ui, sans-serif", fontSize: 15, fontWeight: 700,
+          color: "#0F172A", margin: "0 0 3px", letterSpacing: "-0.01em", overflow: "hidden", textOverflow: "ellipsis"
         }}>
           {chapter.title}
         </h3>
-        <p style={{ fontFamily: "'Open Sans', system-ui, sans-serif", fontSize: 12, color: "#64748B", margin: 0, position: "relative" }}>
+        <p style={{
+          fontFamily: "'Open Sans', system-ui, sans-serif", fontSize: 12, color: "#64748B",
+          margin: 0, overflow: "hidden", textOverflow: "ellipsis"
+        }}>
           {chapter.subtitle}
         </p>
       </div>
@@ -348,47 +354,105 @@ export function LeccionDuolingoView({ rutaId, leccionId, onOpenLesson, onOpenQui
         // Ordenamos por orden numérico
         leccionesList.sort((a, b) => a.orden - b.orden);
 
-        // Agrupar lecciones por secciones de 5 para crear los "chapters" visuales
-        const groupSize = 5;
+        const colors = ["#059669", "#2563EB", "#7C3AED", "#D97706", "#0D9488", "#DC2626"];
         const newChapters: Chapter[] = [];
-        const colors = ["#E8B94A", "#7EC8C8", "#F2637B", "#A388EE"];
 
-        for (let i = 0; i < leccionesList.length; i += groupSize) {
-          const slice = leccionesList.slice(i, i + groupSize);
-          const color = colors[(i / groupSize) % colors.length];
-          
-          const chapterLessons = slice.map((lec, idx) => {
-            const isBoss = (i + idx === leccionesList.length - 1);
-            // Por simplicidad, tomamos el estado del temario que la API devuelve (si tenemos la info).
-            // Pero "data.temario" viene como [{id, nombre, estado}].
-            const temarioRef = data.temario?.find(t => t.id === lec.id);
-            let status: NodeStatus = 'locked';
-            if (temarioRef) {
-              if (temarioRef.estado === 'completado') status = 'done';
-              if (temarioRef.estado === 'actual') status = 'active';
-            } else {
-              // Fallback básico: la primera es activa, las demás bloqueadas
-              if (i === 0 && idx === 0) status = 'active';
+        // Comprobar si las lecciones contienen módulo asignado
+        const tieneModulos = leccionesList.some(l => l.contenido?.modulo_titulo || l.contenido?.modulo_numero);
+
+        if (tieneModulos) {
+          // Agrupación por Módulo real
+          const modulosMap = new Map<number, { id: number; title: string; subtitle: string; lessons: typeof leccionesList }>();
+
+          for (const lec of leccionesList) {
+            const modNum = lec.contenido?.modulo_numero || 1;
+            const modTit = lec.contenido?.modulo_titulo || `Módulo ${modNum}`;
+            const modDesc = lec.contenido?.modulo_descripcion || data.nivel || "Bloque de aprendizaje";
+
+            if (!modulosMap.has(modNum)) {
+              modulosMap.set(modNum, {
+                id: modNum,
+                title: modTit,
+                subtitle: modDesc,
+                lessons: []
+              });
             }
+            modulosMap.get(modNum)!.lessons.push(lec);
+          }
 
-            return {
-              id: lec.id,
-              title: lec.titulo,
-              status: status,
-              xp: isBoss ? 100 : lec.contenido?.tipo === 'minijuego' ? 50 : 20,
-              type: isBoss ? "boss" : (lec.contenido?.tipo as any) || "lesson",
-              tipoMinijuego: lec.contenido?.tipo_minijuego,
-              datosMinijuego: lec.contenido?.datos_minijuego,
-            };
-          });
+          let colorIdx = 0;
+          for (const modData of Array.from(modulosMap.values()).sort((a, b) => a.id - b.id)) {
+            const color = colors[colorIdx % colors.length];
+            const chapterLessons = modData.lessons.map((lec, idx) => {
+              const isLastLessonOverall = (lec.id === leccionesList[leccionesList.length - 1].id);
+              const isBoss = (lec.contenido?.tipo === 'boss') || isLastLessonOverall;
+              const temarioRef = data.temario?.find(t => t.id === lec.id);
+              let status: NodeStatus = 'locked';
+              if (temarioRef) {
+                if (temarioRef.estado === 'completado') status = 'done';
+                if (temarioRef.estado === 'actual') status = 'active';
+              } else {
+                if (colorIdx === 0 && idx === 0) status = 'active';
+              }
 
-          newChapters.push({
-            id: (i / groupSize) + 1,
-            title: i === 0 ? data.titulo : `Sección ${(i / groupSize) + 1}`,
-            subtitle: data.nivel,
-            color: color,
-            lessons: chapterLessons
-          });
+              return {
+                id: lec.id,
+                title: lec.titulo,
+                status: status,
+                xp: isBoss ? 100 : lec.contenido?.tipo === 'minijuego' ? 50 : 20,
+                type: (isBoss ? "boss" : (lec.contenido?.tipo as any) || "lesson"),
+                tipoMinijuego: lec.contenido?.tipo_minijuego,
+                datosMinijuego: lec.contenido?.datos_minijuego,
+              };
+            });
+
+            newChapters.push({
+              id: modData.id,
+              title: modData.title,
+              subtitle: modData.subtitle,
+              color: color,
+              lessons: chapterLessons
+            });
+            colorIdx++;
+          }
+        } else {
+          // Fallback para rutas anteriores sin módulos explícitos (agrupar de 4 en 4)
+          const groupSize = 4;
+          for (let i = 0; i < leccionesList.length; i += groupSize) {
+            const slice = leccionesList.slice(i, i + groupSize);
+            const color = colors[(i / groupSize) % colors.length];
+            const modId = Math.floor(i / groupSize) + 1;
+            
+            const chapterLessons = slice.map((lec, idx) => {
+              const isBoss = (i + idx === leccionesList.length - 1);
+              const temarioRef = data.temario?.find(t => t.id === lec.id);
+              let status: NodeStatus = 'locked';
+              if (temarioRef) {
+                if (temarioRef.estado === 'completado') status = 'done';
+                if (temarioRef.estado === 'actual') status = 'active';
+              } else {
+                if (i === 0 && idx === 0) status = 'active';
+              }
+
+              return {
+                id: lec.id,
+                title: lec.titulo,
+                status: status,
+                xp: isBoss ? 100 : lec.contenido?.tipo === 'minijuego' ? 50 : 20,
+                type: isBoss ? "boss" : (lec.contenido?.tipo as any) || "lesson",
+                tipoMinijuego: lec.contenido?.tipo_minijuego,
+                datosMinijuego: lec.contenido?.datos_minijuego,
+              };
+            });
+
+            newChapters.push({
+              id: modId,
+              title: `Módulo ${modId}`,
+              subtitle: data.nivel || "Tema clave",
+              color: color,
+              lessons: chapterLessons
+            });
+          }
         }
         
         setChapters(newChapters);

@@ -82,10 +82,33 @@ async def generar_ruta(
 
     # 3. Persistir las lecciones generadas por el LLM
     lecciones_json = ruta_generada.get("lecciones", [])
+
+    # Soporte por si la IA agrupa en 'modulos': [ { 'lecciones': [...] } ]
+    if "modulos" in ruta_generada and isinstance(ruta_generada["modulos"], list):
+        lecciones_json = []
+        orden_idx = 1
+        for mod in ruta_generada["modulos"]:
+            mod_num = mod.get("numero") or mod.get("orden") or 1
+            mod_titulo = mod.get("titulo") or f"Módulo {mod_num}"
+            mod_desc = mod.get("descripcion", "")
+            for lec in mod.get("lecciones", []):
+                lec["orden"] = orden_idx
+                lec["modulo_numero"] = mod_num
+                lec["modulo_titulo"] = mod_titulo
+                lec["modulo_descripcion"] = mod_desc
+                lecciones_json.append(lec)
+                orden_idx += 1
+
     for lec_data in lecciones_json:
+        # Fallback de módulo si viene sin módulo explícito
+        orden_lec = lec_data.get("orden", 1)
+        mod_num_def = lec_data.get("modulo_numero") or ((orden_lec - 1) // 4 + 1)
+        mod_tit_def = lec_data.get("modulo_titulo") or f"Módulo {mod_num_def}"
+        mod_desc_def = lec_data.get("modulo_descripcion", "")
+
         leccion = models.Leccion(
             ruta_id=nueva_ruta.id,
-            orden=lec_data.get("orden", 1),
+            orden=orden_lec,
             titulo=lec_data.get("titulo", "Sin título"),
             dificultad=lec_data.get("dificultad", "Principiante"),
             contenido={
@@ -94,6 +117,9 @@ async def generar_ruta(
                 "tipo": lec_data.get("tipo", "lesson"),
                 "tipo_minijuego": lec_data.get("tipo_minijuego", None),
                 "datos_minijuego": lec_data.get("datos_minijuego", None),
+                "modulo_numero": mod_num_def,
+                "modulo_titulo": mod_tit_def,
+                "modulo_descripcion": mod_desc_def,
             }
         )
         db.add(leccion)

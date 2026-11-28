@@ -68,6 +68,10 @@ class TemaRuta(BaseModel):
     id: UUID
     nombre: str
     estado: str
+    modulo_numero: Optional[int] = None
+    modulo_titulo: Optional[str] = None
+    modulo_descripcion: Optional[str] = None
+    tipo: Optional[str] = "lesson"
 
 class RutaDetalleResponse(RutaAprendizajeResponse):
     objetivo: str

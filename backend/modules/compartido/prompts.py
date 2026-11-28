@@ -45,101 +45,166 @@ DEBES envolver tu respuesta completa en un bloque de código markdown de la sigu
 
 **Estructura requerida del JSON:**
 {{
-  "titulo": "Título atractivo del curso",
+  "titulo": "Título profesional y atractivo del curso",
   "descripcion": "Descripción motivadora del curso (2-3 oraciones)",
   "nivel": "Principiante | Intermedio | Avanzado",
   "duracion_estimada_semanas": 4,
   "lecciones": [
     {{
       "orden": 1,
-      "titulo": "Título de la lección",
+      "modulo_numero": 1,
+      "modulo_titulo": "Módulo 1: Fundamentos y Sintaxis Esencial",
+      "modulo_descripcion": "Comprende los pilares y conceptos elementales del tema",
+      "titulo": "1.1 Introducción a los conceptos base",
       "dificultad": "Principiante",
-      "resumen": "De qué trata esta lección en 1-2 oraciones",
-      "objetivos": ["Objetivo 1", "Objetivo 2"],
+      "resumen": "Fundamentos y entorno inicial del tema.",
+      "objetivos": ["Comprender el concepto básico", "Configurar el entorno"],
       "tipo": "lesson"
     }},
     {{
       "orden": 2,
-      "titulo": "Minijuego: Empareja los Conceptos",
+      "modulo_numero": 1,
+      "modulo_titulo": "Módulo 1: Fundamentos y Sintaxis Esencial",
+      "modulo_descripcion": "Comprende los pilares y conceptos elementales del tema",
+      "titulo": "1.2 Minijuego: Empareja la terminología clave",
       "dificultad": "Principiante",
-      "resumen": "Practica emparejando términos con sus definiciones",
-      "objetivos": ["Reforzar vocabulario de la lección anterior"],
+      "resumen": "Práctica activa emparejando conceptos con sus definiciones.",
+      "objetivos": ["Reforzar vocabulario del módulo"],
       "tipo": "minijuego",
       "tipo_minijuego": "EMPAREJAR",
       "datos_minijuego": {{
         "pares": [
-          {{"termino": "Concepto A", "definicion": "Explicación de A"}},
-          {{"termino": "Concepto B", "definicion": "Explicación de B"}},
-          {{"termino": "Concepto C", "definicion": "Explicación de C"}}
+          {{"termino": "Término 1", "definicion": "Definición clara y concisa 1"}},
+          {{"termino": "Término 2", "definicion": "Definición clara y concisa 2"}},
+          {{"termino": "Término 3", "definicion": "Definición clara y concisa 3"}}
         ]
       }}
     }},
     {{
       "orden": 3,
-      "titulo": "Minijuego: ¿Verdadero o Falso?",
-      "dificultad": "Intermedio",
-      "resumen": "Decide si las afirmaciones son verdaderas o falsas",
-      "objetivos": ["Detectar mitos y errores comunes"],
+      "modulo_numero": 1,
+      "modulo_titulo": "Módulo 1: Fundamentos y Sintaxis Esencial",
+      "modulo_descripcion": "Comprende los pilares y conceptos elementales del tema",
+      "titulo": "1.3 Estructuras fundamentales",
+      "dificultad": "Principiante",
+      "resumen": "Profundización en las estructuras y reglas principales.",
+      "objetivos": ["Implementar las primeras estructuras"],
+      "tipo": "lesson"
+    }},
+    {{
+      "orden": 4,
+      "modulo_numero": 1,
+      "modulo_titulo": "Módulo 1: Fundamentos y Sintaxis Esencial",
+      "modulo_descripcion": "Comprende los pilares y conceptos elementales del tema",
+      "titulo": "1.4 Minijuego: ¿Verdadero o Falso?",
+      "dificultad": "Principiante",
+      "resumen": "Evalúa afirmaciones para despejar mitos sobre este módulo.",
+      "objetivos": ["Identificar aciertos y errores comunes"],
       "tipo": "minijuego",
       "tipo_minijuego": "VERDADERO_FALSO",
       "datos_minijuego": {{
         "preguntas": [
-          {{"afirmacion": "Afirmación A", "es_verdad": true, "explicacion": "Porque..."}},
-          {{"afirmacion": "Afirmación B", "es_verdad": false, "explicacion": "En realidad..."}}
-        ]
-      }}
-    }},
-    {{
-      "orden": 4,
-      "titulo": "Minijuego: Rellena el Espacio",
-      "dificultad": "Intermedio",
-      "resumen": "Completa las frases con el término correcto",
-      "objetivos": ["Aplicar conceptos en contexto"],
-      "tipo": "minijuego",
-      "tipo_minijuego": "RELLENAR",
-      "datos_minijuego": {{
-        "ejercicios": [
-          {{"frase": "La función ___ se usa para declarar estado en React", "respuesta": "useState", "opciones": ["useState", "useEffect", "useRef", "useContext"]}},
-          {{"frase": "___ permite ejecutar efectos secundarios", "respuesta": "useEffect", "opciones": ["useState", "useEffect", "useMemo", "useCallback"]}}
+          {{"afirmacion": "Afirmación técnica A", "es_verdad": true, "explicacion": "Razón pedagógica"}},
+          {{"afirmacion": "Afirmación técnica B", "es_verdad": false, "explicacion": "Explicación de por qué es falso"}}
         ]
       }}
     }},
     {{
       "orden": 5,
-      "titulo": "Minijuego: Ordena el Código",
-      "dificultad": "Avanzado",
-      "resumen": "Arrastra los fragmentos para construir el código correcto",
-      "objetivos": ["Practicar la sintaxis y el flujo lógico"],
-      "tipo": "minijuego",
-      "tipo_minijuego": "ORDENAR",
-      "datos_minijuego": {{
-        "fragmentos": ["const [count, setCount] = useState(0);", "import React, {{ useState }} from 'react';", "function Counter() {{", "  return <button onClick={{() => setCount(count + 1)}}>{{count}}</button>;", "}}"],
-        "orden_correcto": [1, 0, 2, 3, 4]
-      }}
+      "modulo_numero": 2,
+      "modulo_titulo": "Módulo 2: Lógica Aplicada y Flujo de Trabajo",
+      "modulo_descripcion": "Aplica técnicas y procesos más avanzados",
+      "titulo": "2.1 Técnicas intermedias y lógica",
+      "dificultad": "Intermedio",
+      "resumen": "Estrategias intermedias para el manejo de casos prácticos.",
+      "objetivos": ["Aplicar lógica en problemas reales"],
+      "tipo": "lesson"
     }},
     {{
       "orden": 6,
-      "titulo": "Examen Final",
+      "modulo_numero": 2,
+      "modulo_titulo": "Módulo 2: Lógica Aplicada y Flujo de Trabajo",
+      "modulo_descripcion": "Aplica técnicas y procesos más avanzados",
+      "titulo": "2.2 Minijuego: Completa la sentencia",
+      "dificultad": "Intermedio",
+      "resumen": "Completa el código o la sentencia con la palabra correcta.",
+      "objetivos": ["Precisión sintáctica"],
+      "tipo": "minijuego",
+      "tipo_minijuego": "RELLENAR",
+      "datos_minijuego": {{
+        "ejercicios": [
+          {{"frase": "La sentencia ___ permite...", "respuesta": "palabra_clave", "opciones": ["palabra_clave", "opcion2", "opcion3", "opcion4"]}}
+        ]
+      }}
+    }},
+    {{
+      "orden": 7,
+      "modulo_numero": 2,
+      "modulo_titulo": "Módulo 2: Lógica Aplicada y Flujo de Trabajo",
+      "modulo_descripcion": "Aplica técnicas y procesos más avanzados",
+      "titulo": "2.3 Buenas prácticas y optimización",
+      "dificultad": "Intermedio",
+      "resumen": "Patrones recomendados y prevención de errores.",
+      "objetivos": ["Escribir soluciones limpias y eficientes"],
+      "tipo": "lesson"
+    }},
+    {{
+      "orden": 8,
+      "modulo_numero": 2,
+      "modulo_titulo": "Módulo 2: Lógica Aplicada y Flujo de Trabajo",
+      "modulo_descripcion": "Aplica técnicas y procesos más avanzados",
+      "titulo": "2.4 Minijuego: Secuencia y Orden lógico",
+      "dificultad": "Intermedio",
+      "resumen": "Ordena el procedimiento o algoritmo en su secuencia correcta.",
+      "objetivos": ["Comprender la cronología de ejecución"],
+      "tipo": "minijuego",
+      "tipo_minijuego": "ORDENAR",
+      "datos_minijuego": {{
+        "fragmentos": ["Paso 2", "Paso 1", "Paso 3"],
+        "orden_correcto": [1, 0, 2]
+      }}
+    }},
+    {{
+      "orden": 9,
+      "modulo_numero": 3,
+      "modulo_titulo": "Módulo 3: Proyecto y Evaluación Integral",
+      "modulo_descripcion": "Consolida tus habilidades y demuestra tu maestría",
+      "titulo": "3.1 Integración de conceptos en un caso real",
       "dificultad": "Avanzado",
-      "resumen": "Evaluación completa de todos los conceptos del curso",
-      "objetivos": ["Demostrar dominio del tema"],
+      "resumen": "Cómo conectar todo lo aprendido en un flujo de trabajo integral.",
+      "objetivos": ["Desarrollar criterio práctico"],
+      "tipo": "lesson"
+    }},
+    {{
+      "orden": 10,
+      "modulo_numero": 3,
+      "modulo_titulo": "Módulo 3: Proyecto y Evaluación Integral",
+      "modulo_descripcion": "Consolida tus habilidades y demuestra tu maestría",
+      "titulo": "3.2 Examen Final de Maestría",
+      "dificultad": "Avanzado",
+      "resumen": "Evaluación definitiva de todos los conceptos del curso.",
+      "objetivos": ["Demostrar dominio total del tema"],
       "tipo": "boss"
     }}
   ]
 }}
 
-**Reglas de construcción del temario:**
-- Genera entre 7 y 12 lecciones dependiendo de la complejidad del tema.
-- Cada 2-3 lecciones de tipo "lesson", incluye UN minijuego (tipo "minijuego").
-- Elige el `tipo_minijuego` que mejor se adapte al contenido de las lecciones previas:
-  * EMPAREJAR: vocabulario, términos técnicos, conceptos con definiciones.
-  * VERDADERO_FALSO: mitos, errores comunes, afirmaciones sobre el tema.
-  * RELLENAR: sintaxis, fórmulas, código incompleto, fechas, nombres propios.
-  * ORDENAR: pasos de un proceso, algoritmos, código que debe ir en orden.
-- Al final del temario, incluye SIEMPRE una lección de tipo "boss" (examen final).
-- Las lecciones deben ir de menor a mayor dificultad de forma progresiva.
-- Adapta la profundidad del contenido al nivel y tiempo disponible del estudiante.
-- Los `datos_minijuego` deben contener contenido REAL relacionado al tema del curso (no ejemplos genéricos).
+**Reglas pedagógicas obligatorias para la construcción del temario:**
+- **ORGANIZACIÓN EN MÓDULOS (UNIDADES):** La ruta DEBE estructurarse en **3 a 4 Módulos temáticos**.
+  * Cada módulo debe tener un `modulo_numero` (1, 2, 3 o 4), un `modulo_titulo` temático descriptivo (ej: "Módulo 1: Fundamentos y Sintaxis", "Módulo 2: Estructuras y Lógica", "Módulo 3: Modularidad y APIs", "Módulo 4: Proyecto y Maestría") y un `modulo_descripcion` breve.
+- **PROFUNDIDAD Y CANTIDAD DE CASILLAS:**
+  * Cada módulo debe contener entre **4 y 5 lecciones/casillas**.
+  * En total la ruta completa DEBE tener entre **14 y 18 lecciones/casillas** correlativas (del orden 1 hasta 16-18).
+- **BALANCE DE ACTIVIDADES POR MÓDULO:**
+  * Cada módulo debe alternar entre lecciones teóricas concisas (`"tipo": "lesson"`) y minijuegos interactivos de práctica (`"tipo": "minijuego"`).
+  * Incluye al menos 1 o 2 minijuegos por módulo.
+  * Alterna entre los 4 tipos de minijuego (EMPAREJAR, VERDADERO_FALSO, RELLENAR, ORDENAR).
+  * Los `datos_minijuego` DEBEN tener contenido real, técnico y específico del tema solicitado (nunca pongas texto genérico).
+- **CIERRE DEL CURSO:**
+  * La última casilla del último módulo debe ser SIEMPRE `"tipo": "boss"` (Examen Final de Maestría).
+- **PROGRESIÓN:**
+  * Las lecciones deben ir de menor a mayor complejidad progresivamente.
+  * Adapta los contenidos al perfil del usuario.
 
 **Perfil del estudiante para quien debes generar la ruta:**
 - Tema a aprender: {tema}
@@ -151,7 +216,7 @@ DEBES envolver tu respuesta completa en un bloque de código markdown de la sigu
 """.strip()
 
 
-LECCION_CONTENT_GENERATION_PROMPT = """
+LECCION_CONTENT_GENERATION_PROMPT = r"""
 Eres un profesor experto y creador de contenido educativo.
 Tu objetivo es desarrollar el contenido detallado de una lección específica dentro de un curso.
 
@@ -184,5 +249,7 @@ El JSON debe tener la siguiente estructura exacta:
 IMPORTANTE: 
 1. Responde SOLO con el JSON válido.
 2. No uses bloques de código ```json ... ``` si tu modelo lo evita por defecto, o asegúrate de que el contenido interior sea parseable.
-3. El campo `teoria` debe ser muy educativo y usar formato Markdown para facilitar la lectura.
+3. El campo `teoria` debe ser muy educativo y usar formato Markdown estructurado para facilitar la lectura.
+4. Si incluyes tablas Markdown, deja siempre una línea en blanco antes y después de la tabla y usa sintaxis estándar (| Col1 | Col2 |\\n| :--- | :--- |).
+5. Si incluyes notación matemática o fórmulas técnicas, usa sintaxis LaTeX estándar con $ para fórmulas en línea (ej: $X$, $\pi$, $\sum$, $\rightarrow$) y $$ para bloques de ecuaciones centradas.
 """.strip()

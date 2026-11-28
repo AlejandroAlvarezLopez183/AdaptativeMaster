@@ -80,10 +80,15 @@ async def obtener_detalle_ruta(
             else:
                 estado = "bloqueado"
             
+        lec_contenido = lec.contenido or {}
         temario.append(schemas.TemaRuta(
             id=lec.id,
             nombre=lec.titulo,
-            estado=estado
+            estado=estado,
+            modulo_numero=lec_contenido.get("modulo_numero"),
+            modulo_titulo=lec_contenido.get("modulo_titulo"),
+            modulo_descripcion=lec_contenido.get("modulo_descripcion"),
+            tipo=lec_contenido.get("tipo", "lesson")
         ))
     return schemas.RutaDetalleResponse(
         id=ruta.id,

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
 import { iaClient, TutorChatResponse, RutaDetalle } from "@adaptativemaster/shared";
 
 interface TutorViewProps {
@@ -313,7 +315,36 @@ export function TutorView({ setActive, rutaId, leccionId }: TutorViewProps) {
               fontSize: 14,
             }}>
               <div className="markdown-content">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.text || ''}</ReactMarkdown>
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm, remarkMath]}
+                  rehypePlugins={[rehypeKatex]}
+                  components={{
+                    table: ({ children }) => (
+                      <div style={{ overflowX: 'auto', margin: '12px 0', borderRadius: 8, border: '1px solid #E2E8F0' }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
+                          {children}
+                        </table>
+                      </div>
+                    ),
+                    thead: ({ children }) => (
+                      <thead style={{ background: '#F8FAFC', borderBottom: '2px solid #E2E8F0' }}>{children}</thead>
+                    ),
+                    th: ({ children }) => (
+                      <th style={{ padding: '8px 12px', fontWeight: 600, color: '#0F172A', borderRight: '1px solid #E2E8F0' }}>{children}</th>
+                    ),
+                    td: ({ children }) => (
+                      <td style={{ padding: '8px 12px', borderBottom: '1px solid #F1F5F9', borderRight: '1px solid #F1F5F9' }}>{children}</td>
+                    )
+                  }}
+                >
+                  {(() => {
+                    let text = msg.text || '';
+                    text = text.replace(/(\|\s*)\n\s*\n+(\s*\|)/g, '$1\n$2');
+                    text = text.replace(/([^\n|])\n(\|)/g, '$1\n\n$2');
+                    text = text.replace(/(\|\s*)\n([^\n|])/g, '$1\n\n$2');
+                    return text;
+                  })()}
+                </ReactMarkdown>
               </div>
             </div>
           ))

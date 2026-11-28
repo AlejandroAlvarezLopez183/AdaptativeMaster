@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from "react";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
 import { iaClient, progresoClient } from "@adaptativemaster/shared";
 
 interface LeccionContenidoViewProps {
@@ -178,7 +181,78 @@ export function LeccionContenidoView({
           </h3>
           <div className="markdown-content" style={{ color: '#334155', fontSize: 15, lineHeight: 1.8 }}>
             {lesson.contenido?.teoria ? (
-              <ReactMarkdown>{lesson.contenido.teoria}</ReactMarkdown>
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm, remarkMath]}
+                rehypePlugins={[rehypeKatex]}
+                components={{
+                  table: ({ children }) => (
+                    <div style={{
+                      overflowX: 'auto',
+                      margin: '24px 0',
+                      borderRadius: 10,
+                      border: '1px solid #E2E8F0',
+                      boxShadow: '0 1px 4px rgba(0,0,0,0.04)'
+                    }}>
+                      <table style={{
+                        width: '100%',
+                        borderCollapse: 'collapse',
+                        textAlign: 'left',
+                        fontSize: 14,
+                        lineHeight: 1.6
+                      }}>
+                        {children}
+                      </table>
+                    </div>
+                  ),
+                  thead: ({ children }) => (
+                    <thead style={{ background: '#F8FAFC', borderBottom: '2px solid #E2E8F0' }}>
+                      {children}
+                    </thead>
+                  ),
+                  th: ({ children }) => (
+                    <th style={{
+                      padding: '12px 16px',
+                      fontWeight: 700,
+                      color: '#0F172A',
+                      borderRight: '1px solid #E2E8F0',
+                      fontSize: 13,
+                      letterSpacing: '0.02em',
+                      whiteSpace: 'nowrap'
+                    }}>
+                      {children}
+                    </th>
+                  ),
+                  td: ({ children }) => (
+                    <td style={{
+                      padding: '12px 16px',
+                      color: '#334155',
+                      borderBottom: '1px solid #F1F5F9',
+                      borderRight: '1px solid #F1F5F9',
+                      background: '#FFFFFF'
+                    }}>
+                      {children}
+                    </td>
+                  ),
+                  tr: ({ children }) => (
+                    <tr style={{ transition: 'background-color 0.15s ease' }}
+                        onMouseEnter={e => (e.currentTarget.style.backgroundColor = '#F8FAFC')}
+                        onMouseLeave={e => (e.currentTarget.style.backgroundColor = '#FFFFFF')}>
+                      {children}
+                    </tr>
+                  )
+                }}
+              >
+                {(() => {
+                  let text = lesson.contenido.teoria || "";
+                  // 1. Quitar líneas en blanco accidentales entre filas de una tabla
+                  text = text.replace(/(\|\s*)\n\s*\n+(\s*\|)/g, '$1\n$2');
+                  // 2. Asegurar salto de línea antes del inicio de una tabla
+                  text = text.replace(/([^\n|])\n(\|)/g, '$1\n\n$2');
+                  // 3. Asegurar salto de línea después del final de una tabla
+                  text = text.replace(/(\|\s*)\n([^\n|])/g, '$1\n\n$2');
+                  return text;
+                })()}
+              </ReactMarkdown>
             ) : (
               "No hay teoría disponible para esta lección."
             )}

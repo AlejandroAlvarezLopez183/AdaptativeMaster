@@ -5,6 +5,10 @@ export interface TemaRuta {
   id: string;
   nombre: string;
   estado: 'completado' | 'actual' | 'bloqueado';
+  modulo_numero?: number;
+  modulo_titulo?: string;
+  modulo_descripcion?: string;
+  tipo?: string;
 }
 
 export interface Leccion {
