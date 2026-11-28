@@ -270,3 +270,64 @@ async def eliminar_ruta(db: AsyncSession, ruta_id: UUID, usuario_id: UUID) -> No
     await db.delete(ruta)
     await db.commit()
 
+async def obtener_conversaciones_usuario(db: AsyncSession, usuario_id: UUID) -> List[schemas.ConversacionTutorResponse]:
+    from sqlalchemy import text
+    query = text('''
+        WITH ultimos AS (
+            SELECT 
+                m.leccion_id,
+                m.text AS ultimo_mensaje,
+                m.rol AS rol_ultimo_mensaje,
+                m.creado_en AS ultimo_mensaje_fecha,
+                ROW_NUMBER() OVER (PARTITION BY m.leccion_id ORDER BY m.creado_en DESC) as rn,
+                COUNT(m.id) OVER (PARTITION BY m.leccion_id) as total_mensajes
+            FROM ia.mensajes_tutor m
+            JOIN ia.lecciones l ON m.leccion_id = l.id
+            JOIN ia.rutas_aprendizaje r ON l.ruta_id = r.id
+            WHERE r.usuario_id = :usuario_id
+        )
+        SELECT 
+            u.leccion_id,
+            l.titulo AS leccion_titulo,
+            r.id AS ruta_id,
+            r.tema AS ruta_tema,
+            u.ultimo_mensaje,
+            u.rol_ultimo_mensaje,
+            u.ultimo_mensaje_fecha,
+            u.total_mensajes
+        FROM ultimos u
+        JOIN ia.lecciones l ON u.leccion_id = l.id
+        JOIN ia.rutas_aprendizaje r ON l.ruta_id = r.id
+        WHERE u.rn = 1
+        ORDER BY u.ultimo_mensaje_fecha DESC;
+    ''')
+    res = await db.execute(query, {"usuario_id": usuario_id})
+    filas = res.fetchall()
+    return [
+        schemas.ConversacionTutorResponse(
+            leccion_id=row.leccion_id,
+            leccion_titulo=row.leccion_titulo,
+            ruta_id=row.ruta_id,
+            ruta_tema=row.ruta_tema,
+            ultimo_mensaje=row.ultimo_mensaje,
+            rol_ultimo_mensaje=row.rol_ultimo_mensaje,
+            ultimo_mensaje_fecha=row.ultimo_mensaje_fecha,
+            total_mensajes=row.total_mensajes,
+        )
+        for row in filas
+    ]
+
+async def eliminar_historial_chat(db: AsyncSession, leccion_id: UUID, usuario_id: UUID) -> None:
+    # Validar que la lección pertenece a una ruta del usuario
+    leccion = await obtener_leccion_por_id(db, leccion_id)
+    ruta = await obtener_ruta_por_id(db, leccion.ruta_id, usuario_id)
+    if not ruta:
+        raise HTTPException(status_code=403, detail="No autorizado para modificar esta lección")
+
+    from sqlalchemy import delete
+    await db.execute(
+        delete(models.MensajeTutor).where(models.MensajeTutor.leccion_id == leccion_id)
+    )
+    await db.commit()
+
+

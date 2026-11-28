@@ -19,6 +19,19 @@ class MensajeTutorResponse(MensajeTutorBase):
     class Config:
         from_attributes = True
 
+class ConversacionTutorResponse(BaseModel):
+    leccion_id: UUID
+    leccion_titulo: str
+    ruta_id: UUID
+    ruta_tema: str
+    ultimo_mensaje: str
+    ultimo_mensaje_fecha: datetime
+    total_mensajes: int
+    rol_ultimo_mensaje: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
 class LeccionBase(BaseModel):
     orden: int
     titulo: str

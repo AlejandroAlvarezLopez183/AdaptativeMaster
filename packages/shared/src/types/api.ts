@@ -81,6 +81,17 @@ export interface TutorChatResponse {
   creado_en: string;
 }
 
+export interface ConversacionTutor {
+  leccion_id: string;
+  leccion_titulo: string;
+  ruta_id: string;
+  ruta_tema: string;
+  ultimo_mensaje: string;
+  ultimo_mensaje_fecha: string;
+  total_mensajes: number;
+  rol_ultimo_mensaje?: string;
+}
+
 // Módulo Progreso
 export interface Habilidad {
   nombre: string;

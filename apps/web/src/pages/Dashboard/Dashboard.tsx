@@ -204,7 +204,7 @@ export default function Dashboard() {
               onComplete={() => setActive("leccion_duolingo")}
             />
           ) : active === "tutor" ? (
-            <TutorView rutaId={selectedRutaId} leccionId={selectedLeccionId} />
+            <TutorView setActive={setActive} rutaId={selectedRutaId} leccionId={selectedLeccionId} />
           ) : active === "ruta_detalle" ? (
             <RutaDetalleView setActive={setActive} rutaId={selectedRutaId} onSelectLeccion={setSelectedLeccionId} />
           ) : active === "aprendizaje" ? (

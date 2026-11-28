@@ -1,7 +1,18 @@
 import { apiFetch } from './index';
-import { RutasResponse, RutaDetalle, TutorChatRequest, TutorChatResponse } from '../types/api';
+import { RutasResponse, RutaDetalle, TutorChatRequest, TutorChatResponse, ConversacionTutor } from '../types/api';
 
 export const iaClient = {
+  getConversacionesTutor: (token: string) =>
+    apiFetch<ConversacionTutor[]>('/ia/tutor/conversaciones', {
+      headers: { Authorization: `Bearer ${token}` }
+    }),
+
+  eliminarHistorialChat: (leccionId: string, token: string) =>
+    apiFetch<{ message: string }>(`/ia/lecciones/${leccionId}/mensajes`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    }),
+
   getRutas: (token: string) => 
     apiFetch<RutasResponse>('/ia/rutas', {
       headers: { Authorization: `Bearer ${token}` }

@@ -131,6 +131,13 @@ async def generar_contenido_leccion_endpoint(
 ):
     return await services.generar_contenido_leccion(db, leccion_id)
 
+@router.get("/tutor/conversaciones", response_model=List[schemas.ConversacionTutorResponse])
+async def obtener_conversaciones_tutor(
+    db: AsyncSession = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user)
+):
+    return await services.obtener_conversaciones_usuario(db, current_user.id)
+
 @router.post("/lecciones/{leccion_id}/tutor", response_model=schemas.MensajeTutorResponse)
 async def chatear_con_tutor(
     leccion_id: UUID,
@@ -148,6 +155,15 @@ async def obtener_historial_chat(
     current_user: Usuario = Depends(get_current_user)
 ):
     return await services.obtener_historial_chat(db, leccion_id)
+
+@router.delete("/lecciones/{leccion_id}/mensajes")
+async def eliminar_mensajes_leccion(
+    leccion_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user)
+):
+    await services.eliminar_historial_chat(db, leccion_id, current_user.id)
+    return {"message": "Historial de conversación eliminado"}
 
 @router.delete("/rutas/{ruta_id}")
 async def eliminar_ruta(
