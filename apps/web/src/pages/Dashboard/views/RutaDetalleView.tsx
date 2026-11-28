@@ -11,6 +11,11 @@ export function RutaDetalleView({ setActive, rutaId, onSelectLeccion }: RutaDeta
   const [ruta, setRuta] = useState<RutaDetalle | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Estados para eliminar la ruta
+  const [mostrarModalEliminar, setMostrarModalEliminar] = useState(false);
+  const [eliminando, setEliminando] = useState(false);
+  const [errorEliminando, setErrorEliminando] = useState<string | null>(null);
+
   useEffect(() => {
     const fetchDetalle = async () => {
       const token = localStorage.getItem("token");
@@ -29,6 +34,25 @@ export function RutaDetalleView({ setActive, rutaId, onSelectLeccion }: RutaDeta
     };
     fetchDetalle();
   }, [rutaId]);
+
+  const handleEliminarRuta = async () => {
+    if (!ruta || !rutaId) return;
+    const token = localStorage.getItem("token");
+    if (!token) return;
+
+    setEliminando(true);
+    setErrorEliminando(null);
+    try {
+      await iaClient.eliminarRuta(rutaId, token);
+      if (setActive) {
+        setActive('aprendizaje');
+      }
+    } catch (err: any) {
+      console.error("Error al eliminar la ruta:", err);
+      setErrorEliminando(err?.message || "No se pudo eliminar la ruta. Inténtalo de nuevo.");
+      setEliminando(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -103,21 +127,60 @@ export function RutaDetalleView({ setActive, rutaId, onSelectLeccion }: RutaDeta
         marginBottom: 20,
         boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
       }}>
-        <span style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 6,
-          background: '#EFF6FF',
-          color: '#1D4ED8',
-          border: '1px solid #DBEAFE',
-          borderRadius: 6,
-          padding: '3px 10px',
-          fontSize: 12,
-          fontWeight: 600,
-          marginBottom: 12
-        }}>
-          Ruta personalizada
-        </span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
+          <span style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            background: '#EFF6FF',
+            color: '#1D4ED8',
+            border: '1px solid #DBEAFE',
+            borderRadius: 6,
+            padding: '3px 10px',
+            fontSize: 12,
+            fontWeight: 600
+          }}>
+            Ruta personalizada
+          </span>
+
+          <button
+            type="button"
+            onClick={() => setMostrarModalEliminar(true)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              background: '#FFF1F2',
+              color: '#E11D48',
+              border: '1px solid #FECDD3',
+              borderRadius: 6,
+              padding: '5px 12px',
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: 'pointer',
+              transition: 'all 0.15s ease'
+            }}
+            onMouseEnter={e => {
+              e.currentTarget.style.background = '#FEE2E2';
+              e.currentTarget.style.borderColor = '#FCA5A5';
+              e.currentTarget.style.color = '#BE123C';
+            }}
+            onMouseLeave={e => {
+              e.currentTarget.style.background = '#FFF1F2';
+              e.currentTarget.style.borderColor = '#FECDD3';
+              e.currentTarget.style.color = '#E11D48';
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="3 6 5 6 21 6" />
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+              <line x1="10" y1="11" x2="10" y2="17" />
+              <line x1="14" y1="11" x2="14" y2="17" />
+            </svg>
+            Eliminar ruta
+          </button>
+        </div>
+
         <h1 style={{ fontSize: 24, fontWeight: 700, color: "#0F172A", margin: "0 0 8px", letterSpacing: "-0.01em" }}>
           {ruta.titulo}
         </h1>
@@ -229,6 +292,139 @@ export function RutaDetalleView({ setActive, rutaId, onSelectLeccion }: RutaDeta
       >
         Continuar con la lección actual
       </button>
+
+      {/* Modal Confirmación de Eliminación */}
+      {mostrarModalEliminar && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(15, 23, 42, 0.65)',
+          backdropFilter: 'blur(4px)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 9999,
+          padding: 16
+        }}>
+          <div style={{
+            background: '#FFFFFF',
+            borderRadius: 16,
+            maxWidth: 440,
+            width: '100%',
+            padding: '28px 24px',
+            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+            border: '1px solid #E2E8F0',
+            textAlign: 'center',
+            animation: 'scaleIn 0.15s ease-out'
+          }}>
+            <div style={{
+              width: 52,
+              height: 52,
+              borderRadius: '50%',
+              background: '#FEE2E2',
+              color: '#DC2626',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 16px'
+            }}>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="3 6 5 6 21 6" />
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                <line x1="10" y1="11" x2="10" y2="17" />
+                <line x1="14" y1="11" x2="14" y2="17" />
+              </svg>
+            </div>
+
+            <h3 style={{ fontSize: 18, fontWeight: 700, color: '#0F172A', margin: '0 0 8px' }}>
+              ¿Eliminar esta ruta de aprendizaje?
+            </h3>
+            <p style={{ fontSize: 14, color: '#64748B', lineHeight: 1.5, margin: '0 0 20px' }}>
+              Estás a punto de eliminar <strong style={{ color: '#0F172A' }}>"{ruta.titulo}"</strong>. 
+              Se borrarán todas sus lecciones y el progreso que llevas en ella. Esta acción no se puede deshacer.
+            </p>
+
+            {errorEliminando && (
+              <div style={{
+                background: '#FEF2F2',
+                border: '1px solid #FCA5A5',
+                borderRadius: 8,
+                color: '#B91C1C',
+                padding: '10px 14px',
+                fontSize: 13,
+                marginBottom: 16,
+                textAlign: 'left'
+              }}>
+                {errorEliminando}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
+              <button
+                disabled={eliminando}
+                onClick={() => {
+                  setMostrarModalEliminar(false);
+                  setErrorEliminando(null);
+                }}
+                style={{
+                  flex: 1,
+                  padding: '10px 16px',
+                  borderRadius: 8,
+                  border: '1px solid #CBD5E1',
+                  background: '#FFFFFF',
+                  color: '#334155',
+                  fontWeight: 600,
+                  fontSize: 14,
+                  cursor: eliminando ? 'not-allowed' : 'pointer',
+                  transition: 'all 0.15s ease'
+                }}
+                onMouseEnter={e => !eliminando && (e.currentTarget.style.background = '#F8FAFC')}
+                onMouseLeave={e => !eliminando && (e.currentTarget.style.background = '#FFFFFF')}
+              >
+                Cancelar
+              </button>
+              <button
+                disabled={eliminando}
+                onClick={handleEliminarRuta}
+                style={{
+                  flex: 1,
+                  padding: '10px 16px',
+                  borderRadius: 8,
+                  border: 'none',
+                  background: '#DC2626',
+                  color: '#FFFFFF',
+                  fontWeight: 600,
+                  fontSize: 14,
+                  cursor: eliminando ? 'not-allowed' : 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  opacity: eliminando ? 0.7 : 1,
+                  transition: 'all 0.15s ease'
+                }}
+                onMouseEnter={e => !eliminando && (e.currentTarget.style.background = '#B91C1C')}
+                onMouseLeave={e => !eliminando && (e.currentTarget.style.background = '#DC2626')}
+              >
+                {eliminando ? (
+                  <>
+                    <svg style={{ animation: 'spin 1s linear infinite' }} width="16" height="16" viewBox="0 0 24 24" fill="none">
+                      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" strokeDasharray="30" strokeLinecap="round" opacity="0.3" />
+                      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" strokeDasharray="30 60" strokeLinecap="round" />
+                    </svg>
+                    Eliminando...
+                  </>
+                ) : (
+                  'Sí, eliminar'
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

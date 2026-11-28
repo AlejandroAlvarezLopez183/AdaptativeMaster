@@ -228,3 +228,19 @@ async def generar_contenido_leccion(db: AsyncSession, leccion_id: UUID) -> model
     await db.refresh(leccion)
     
     return leccion
+
+async def eliminar_ruta(db: AsyncSession, ruta_id: UUID, usuario_id: UUID) -> None:
+    ruta = await obtener_ruta_por_id(db, ruta_id, usuario_id)
+    
+    # Si la ruta tiene lecciones, limpiamos los registros asociados de ProgresoLeccion
+    if ruta.lecciones:
+        from modules.progreso.models import ProgresoLeccion
+        from sqlalchemy import delete
+        leccion_ids = [l.id for l in ruta.lecciones]
+        await db.execute(
+            delete(ProgresoLeccion).where(ProgresoLeccion.leccion_id.in_(leccion_ids))
+        )
+
+    await db.delete(ruta)
+    await db.commit()
+

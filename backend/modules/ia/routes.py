@@ -143,3 +143,13 @@ async def obtener_historial_chat(
     current_user: Usuario = Depends(get_current_user)
 ):
     return await services.obtener_historial_chat(db, leccion_id)
+
+@router.delete("/rutas/{ruta_id}")
+async def eliminar_ruta(
+    ruta_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user)
+):
+    await services.eliminar_ruta(db, ruta_id, current_user.id)
+    return {"message": "Ruta eliminada exitosamente"}
+

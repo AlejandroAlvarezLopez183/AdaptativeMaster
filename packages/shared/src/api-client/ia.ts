@@ -55,4 +55,10 @@ export const iaClient = {
       },
       body: JSON.stringify(data)
     }),
+
+  eliminarRuta: (rutaId: string, token: string) =>
+    apiFetch<{ message: string }>(`/ia/rutas/${rutaId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    }),
 };
