@@ -56,6 +56,16 @@ async def autenticar_usuario(session: AsyncSession, user_in: schemas.UserLogin) 
     return schemas.Token(access_token=access_token, token_type="bearer")
 
 async def actualizar_perfil(session: AsyncSession, user: models.Usuario, update_data: schemas.UserPerfilUpdate) -> models.Usuario:
+    from sqlalchemy.orm.attributes import flag_modified
+
+    if update_data.nombre is not None:
+        nombre_limpio = update_data.nombre.strip()
+        if len(nombre_limpio) < 2:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="El nombre debe tener al menos 2 caracteres",
+            )
+        user.nombre = nombre_limpio
     if update_data.nivel is not None:
         user.nivel = update_data.nivel
     if update_data.intereses is not None:
@@ -63,12 +73,36 @@ async def actualizar_perfil(session: AsyncSession, user: models.Usuario, update_
     if update_data.objetivos is not None:
         user.objetivos = update_data.objetivos
     if update_data.preferencias is not None:
-        user.preferencias = update_data.preferencias
+        existing_prefs = dict(user.preferencias) if isinstance(user.preferencias, dict) else {}
+        existing_prefs.update(update_data.preferencias)
+        user.preferencias = existing_prefs
+        flag_modified(user, "preferencias")
         
     session.add(user)
     await session.commit()
     await session.refresh(user)
     return user
+
+
+async def cambiar_password(
+    session: AsyncSession,
+    user: models.Usuario,
+    payload: schemas.PasswordChangeRequest
+) -> None:
+    if not verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La contraseña actual es incorrecta",
+        )
+    if payload.current_password == payload.new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La nueva contraseña debe ser diferente a la actual",
+        )
+
+    user.password_hash = get_password_hash(payload.new_password)
+    session.add(user)
+    await session.commit()
 
 
 async def obtener_usuario_por_id(session: AsyncSession, user_id: UUID) -> Optional[models.Usuario]:

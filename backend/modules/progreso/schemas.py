@@ -1,7 +1,11 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List
 from datetime import datetime, date
 from uuid import UUID
+
+class CompletarLeccionRequest(BaseModel):
+    puntaje: int = Field(default=100, ge=0, le=100)
+    xp: int | None = Field(default=None, ge=10, le=500)
 
 class XPHistorialResponse(BaseModel):
     id: UUID
@@ -44,6 +48,7 @@ class DashboardProgresoResponse(BaseModel):
     ultimos_xp: List[XPHistorialResponse]
     logros_obtenidos: List[LogrosResponse]
     progreso_ruta: int = 0
+    lecciones_completadas_total: int = 0
     habilidades: List[Habilidad] = []
     actividad_semana: List[DiaTracker] = []
     conceptos_reforzar: List[str] = []

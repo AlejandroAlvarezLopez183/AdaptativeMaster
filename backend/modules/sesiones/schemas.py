@@ -79,3 +79,15 @@ class SesionListItem(BaseModel):
     estado: str
     participantes_count: int
     creada_en: datetime
+
+
+class RetoPregunta(BaseModel):
+    pregunta: str
+    opciones: List[str]
+    correcta: int
+    explicacion: str = ""
+
+
+class RetoColaborativoResponse(BaseModel):
+    tema: str
+    preguntas: List[RetoPregunta]

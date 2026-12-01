@@ -7,9 +7,17 @@ export const progresoClient = {
       headers: { Authorization: `Bearer ${token}` }
     }),
 
-  completarLeccion: (leccionId: string, token: string) =>
+  completarLeccion: (
+    leccionId: string,
+    token: string,
+    options?: { puntaje?: number; xp?: number }
+  ) =>
     apiFetch<any>(`/progreso/leccion/${leccionId}/completar`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}` }
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(options || {})
     })
 };

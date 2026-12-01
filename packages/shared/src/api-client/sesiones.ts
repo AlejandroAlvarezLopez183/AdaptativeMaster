@@ -4,7 +4,8 @@ import {
   ProximaSesionResponse, 
   SesionDetalleResponse, 
   SesionListItem, 
-  MensajeSesionResponse 
+  MensajeSesionResponse,
+  RetoColaborativoResponse
 } from '../types/api';
 
 export const sesionesClient = {
@@ -20,6 +21,17 @@ export const sesionesClient = {
 
   listarSalas: (token: string) =>
     apiFetch<SesionListItem[]>('/sesiones/salas', {
+      headers: { Authorization: `Bearer ${token}` }
+    }),
+
+  listarMisSesiones: (token: string) =>
+    apiFetch<SesionListItem[]>('/sesiones/mis-sesiones', {
+      headers: { Authorization: `Bearer ${token}` }
+    }),
+
+  generarRetoIA: (token: string, sesionId: string) =>
+    apiFetch<RetoColaborativoResponse>(`/sesiones/${sesionId}/generar-reto`, {
+      method: 'POST',
       headers: { Authorization: `Bearer ${token}` }
     }),
 
@@ -60,6 +72,12 @@ export const sesionesClient = {
 
   salirDeSala: (token: string, sesionId: string) =>
     apiFetch<{ status: string; message: string }>(`/sesiones/${sesionId}/salir`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    }),
+
+  finalizarSala: (token: string, sesionId: string) =>
+    apiFetch<{ status: string; message: string }>(`/sesiones/${sesionId}/finalizar`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` }
     })

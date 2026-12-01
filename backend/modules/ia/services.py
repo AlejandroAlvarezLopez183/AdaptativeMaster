@@ -38,6 +38,25 @@ async def obtener_leccion_por_id(db: AsyncSession, leccion_id: UUID) -> models.L
         raise HTTPException(status_code=404, detail="Leccion no encontrada")
     return leccion
 
+
+async def obtener_leccion_de_usuario(
+    db: AsyncSession,
+    leccion_id: UUID,
+    usuario_id: UUID
+) -> models.Leccion:
+    result = await db.execute(
+        select(models.Leccion)
+        .join(models.RutaAprendizaje, models.Leccion.ruta_id == models.RutaAprendizaje.id)
+        .where(
+            models.Leccion.id == leccion_id,
+            models.RutaAprendizaje.usuario_id == usuario_id,
+        )
+    )
+    leccion = result.scalars().first()
+    if not leccion:
+        raise HTTPException(status_code=404, detail="Lección no encontrada")
+    return leccion
+
 async def generar_ruta(
     db: AsyncSession,
     usuario_id: UUID,
@@ -135,14 +154,36 @@ async def enviar_mensaje_tutor(
     texto: str,
     usuario_id: UUID | None = None
 ) -> schemas.MensajeTutorResponse:
-    # 1. Recuperar la lección para obtener contexto
-    leccion = await obtener_leccion_por_id(db, leccion_id)
+    # 1. Recuperar la lección validando pertenencia del usuario
+    if usuario_id is not None:
+        leccion = await obtener_leccion_de_usuario(db, leccion_id, usuario_id)
+    else:
+        leccion = await obtener_leccion_por_id(db, leccion_id)
+
     contenido_leccion = leccion.contenido or {}
     leccion_contexto = (
         f"Lección: {leccion.titulo}\n"
         f"Resumen: {contenido_leccion.get('resumen', 'No disponible')}\n"
         f"Objetivos: {', '.join(contenido_leccion.get('objetivos', []))}"
     )
+
+    # 1b. Leer perfil real del usuario para personalizar el prompt del Tutor IA
+    objetivo_usuario = "Crecimiento profesional"
+    estilo_aprendizaje = "Práctico"
+    tono_tutor = "Amigable"
+    if usuario_id is not None:
+        from modules.usuarios.models import Usuario
+        user_obj = await db.get(Usuario, usuario_id)
+        if user_obj:
+            if user_obj.objetivos and user_obj.objetivos.strip():
+                objetivo_usuario = user_obj.objetivos.strip()
+            prefs = user_obj.preferencias if isinstance(user_obj.preferencias, dict) else {}
+            if prefs.get("estilo_aprendizaje"):
+                estilo_aprendizaje = str(prefs["estilo_aprendizaje"])
+            elif user_obj.nivel:
+                estilo_aprendizaje = f"Práctico (Nivel {user_obj.nivel})"
+            if prefs.get("tono_tutor"):
+                tono_tutor = str(prefs["tono_tutor"])
 
     # 2. Recuperar historial de la conversación (últimos 10 mensajes)
     historial = await obtener_historial_chat(db, leccion_id)
@@ -163,9 +204,9 @@ async def enviar_mensaje_tutor(
     # 4. Construir el payload de mensajes para el LLM
     system_prompt = TUTOR_SYSTEM_PROMPT.format(
         leccion_contexto=leccion_contexto,
-        objetivo_usuario="Crecimiento profesional",  # TODO: leer del perfil del usuario
-        estilo_aprendizaje="Práctico",               # TODO: leer del perfil del usuario
-        tono_tutor="Amigable",                        # TODO: leer del perfil del usuario
+        objetivo_usuario=objetivo_usuario,
+        estilo_aprendizaje=estilo_aprendizaje,
+        tono_tutor=tono_tutor,
     )
 
     messages = [
@@ -198,7 +239,13 @@ async def enviar_mensaje_tutor(
 
     return msg_tutor
 
-async def obtener_historial_chat(db: AsyncSession, leccion_id: UUID) -> List[models.MensajeTutor]:
+async def obtener_historial_chat(
+    db: AsyncSession,
+    leccion_id: UUID,
+    usuario_id: UUID | None = None
+) -> List[models.MensajeTutor]:
+    if usuario_id is not None:
+        await obtener_leccion_de_usuario(db, leccion_id, usuario_id)
     result = await db.execute(
         select(models.MensajeTutor)
         .where(models.MensajeTutor.leccion_id == leccion_id)
@@ -207,12 +254,86 @@ async def obtener_historial_chat(db: AsyncSession, leccion_id: UUID) -> List[mod
     return result.scalars().all()
 
 
-async def generar_contenido_leccion(db: AsyncSession, leccion_id: UUID) -> models.Leccion:
+async def listar_conversaciones_usuario(
+    db: AsyncSession,
+    usuario_id: UUID
+) -> List[schemas.ConversacionTutorResumen]:
+    stmt = (
+        select(
+            models.Leccion.id.label("leccion_id"),
+            models.Leccion.titulo.label("leccion_titulo"),
+            models.RutaAprendizaje.id.label("ruta_id"),
+            models.RutaAprendizaje.tema.label("ruta_tema"),
+            models.MensajeTutor.text.label("ultimo_mensaje"),
+            models.MensajeTutor.rol.label("ultimo_rol"),
+            models.MensajeTutor.creado_en.label("ultimo_mensaje_en"),
+        )
+        .join(models.Leccion, models.MensajeTutor.leccion_id == models.Leccion.id)
+        .join(models.RutaAprendizaje, models.Leccion.ruta_id == models.RutaAprendizaje.id)
+        .where(models.RutaAprendizaje.usuario_id == usuario_id)
+        .order_by(models.MensajeTutor.creado_en.desc())
+    )
+    result = await db.execute(stmt)
+    rows = result.all()
+
+    conversaciones_map: dict[UUID, dict] = {}
+    for row in rows:
+        lec_id = row.leccion_id
+        if lec_id not in conversaciones_map:
+            conversaciones_map[lec_id] = {
+                "leccion_id": lec_id,
+                "leccion_titulo": row.leccion_titulo,
+                "ruta_id": row.ruta_id,
+                "ruta_tema": row.ruta_tema,
+                "ultimo_mensaje": row.ultimo_mensaje,
+                "ultimo_rol": row.ultimo_rol,
+                "ultimo_mensaje_en": row.ultimo_mensaje_en,
+                "total_mensajes": 1,
+            }
+        else:
+            conversaciones_map[lec_id]["total_mensajes"] += 1
+
+    return [schemas.ConversacionTutorResumen(**data) for data in conversaciones_map.values()]
+
+
+async def eliminar_historial_chat(
+    db: AsyncSession,
+    leccion_id: UUID,
+    usuario_id: UUID
+) -> None:
+    from sqlalchemy import delete
+
+    # Verificar que la lección pertenezca al usuario actual
+    result = await db.execute(
+        select(models.Leccion.id)
+        .join(models.RutaAprendizaje, models.Leccion.ruta_id == models.RutaAprendizaje.id)
+        .where(
+            models.Leccion.id == leccion_id,
+            models.RutaAprendizaje.usuario_id == usuario_id,
+        )
+    )
+    if not result.scalars().first():
+        raise HTTPException(status_code=404, detail="Conversación no encontrada")
+
+    await db.execute(
+        delete(models.MensajeTutor).where(models.MensajeTutor.leccion_id == leccion_id)
+    )
+    await db.commit()
+
+
+async def generar_contenido_leccion(
+    db: AsyncSession,
+    leccion_id: UUID,
+    usuario_id: UUID | None = None
+) -> models.Leccion:
     from modules.compartido.prompts import LECCION_CONTENT_GENERATION_PROMPT
     from modules.compartido.openrouter_client import chat_completion_json
     
-    # 1. Obtener la lección y su ruta
-    leccion = await obtener_leccion_por_id(db, leccion_id)
+    # 1. Obtener la lección y su ruta validando pertenencia
+    if usuario_id is not None:
+        leccion = await obtener_leccion_de_usuario(db, leccion_id, usuario_id)
+    else:
+        leccion = await obtener_leccion_por_id(db, leccion_id)
     result = await db.execute(select(models.RutaAprendizaje).where(models.RutaAprendizaje.id == leccion.ruta_id))
     ruta = result.scalars().first()
     
@@ -255,6 +376,103 @@ async def generar_contenido_leccion(db: AsyncSession, leccion_id: UUID) -> model
     
     return leccion
 
+async def obtener_o_generar_examen_leccion(
+    db: AsyncSession,
+    leccion_id: UUID,
+    usuario_id: UUID
+) -> schemas.ExamenLeccionResponse:
+    from modules.compartido.prompts import EXAMEN_GENERATION_PROMPT
+    from sqlalchemy.orm.attributes import flag_modified
+
+    leccion = await obtener_leccion_de_usuario(db, leccion_id, usuario_id)
+    contenido_actual = dict(leccion.contenido) if leccion.contenido else {}
+    tipo = contenido_actual.get("tipo", "quiz")
+
+    # Si ya existe un examen cacheado en la lección, devolverlo directo
+    examen_cache = contenido_actual.get("examen")
+    if isinstance(examen_cache, dict) and isinstance(examen_cache.get("preguntas"), list) and len(examen_cache["preguntas"]) > 0:
+        preguntas_ok = [
+            schemas.PreguntaExamen(
+                pregunta=p.get("pregunta", ""),
+                opciones=p.get("opciones", []),
+                respuesta_correcta=int(p.get("respuesta_correcta", 0)),
+                explicacion=p.get("explicacion", ""),
+            )
+            for p in examen_cache["preguntas"]
+            if p.get("pregunta") and isinstance(p.get("opciones"), list) and len(p.get("opciones", [])) >= 2
+        ]
+        if preguntas_ok:
+            return schemas.ExamenLeccionResponse(
+                leccion_id=leccion.id,
+                titulo=leccion.titulo,
+                tipo=tipo,
+                preguntas=preguntas_ok,
+            )
+
+    # Si no existe, generarlo con IA adaptado a la ruta y lección
+    result = await db.execute(select(models.RutaAprendizaje).where(models.RutaAprendizaje.id == leccion.ruta_id))
+    ruta = result.scalars().first()
+    if not ruta:
+        raise HTTPException(status_code=404, detail="Ruta no encontrada para esta lección")
+
+    num_preguntas = 5 if tipo == "boss" else 4
+    resumen = contenido_actual.get("resumen", "")
+    objetivos = contenido_actual.get("objetivos", [])
+    if objetivos:
+        resumen = f"{resumen} | Objetivos: {', '.join(objetivos)}".strip(" |")
+
+    prompt = EXAMEN_GENERATION_PROMPT.format(
+        tema_ruta=ruta.tema,
+        titulo_leccion=leccion.titulo,
+        tipo="Examen Final de Maestría" if tipo == "boss" else "Evaluación de módulo",
+        nivel=ruta.nivel_objetivo,
+        dificultad=leccion.dificultad,
+        resumen=resumen or f"Evaluación de los conceptos clave de {leccion.titulo}",
+        num_preguntas=num_preguntas,
+    )
+
+    try:
+        examen_generado = await chat_completion_json(
+            messages=[{"role": "user", "content": prompt}],
+            model_key="ruta",
+            temperature=0.5,
+            max_tokens=2500,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error generando examen con IA: {e}")
+
+    raw_preguntas = examen_generado.get("preguntas", [])
+    preguntas_limpias: list[dict] = []
+    for p in raw_preguntas:
+        opciones = p.get("opciones", [])
+        if not p.get("pregunta") or not isinstance(opciones, list) or len(opciones) < 2:
+            continue
+        idx_corr = int(p.get("respuesta_correcta", 0))
+        if idx_corr < 0 or idx_corr >= len(opciones):
+            idx_corr = 0
+        preguntas_limpias.append({
+            "pregunta": str(p["pregunta"]).strip(),
+            "opciones": [str(o).strip() for o in opciones],
+            "respuesta_correcta": idx_corr,
+            "explicacion": str(p.get("explicacion", "")).strip(),
+        })
+
+    if not preguntas_limpias:
+        raise HTTPException(status_code=500, detail="La IA no pudo estructurar preguntas válidas. Intenta de nuevo.")
+
+    contenido_actual["examen"] = {"preguntas": preguntas_limpias}
+    leccion.contenido = contenido_actual
+    flag_modified(leccion, "contenido")
+    await db.commit()
+
+    return schemas.ExamenLeccionResponse(
+        leccion_id=leccion.id,
+        titulo=leccion.titulo,
+        tipo=tipo,
+        preguntas=[schemas.PreguntaExamen(**p) for p in preguntas_limpias],
+    )
+
+
 async def eliminar_ruta(db: AsyncSession, ruta_id: UUID, usuario_id: UUID) -> None:
     ruta = await obtener_ruta_por_id(db, ruta_id, usuario_id)
     
@@ -269,65 +487,4 @@ async def eliminar_ruta(db: AsyncSession, ruta_id: UUID, usuario_id: UUID) -> No
 
     await db.delete(ruta)
     await db.commit()
-
-async def obtener_conversaciones_usuario(db: AsyncSession, usuario_id: UUID) -> List[schemas.ConversacionTutorResponse]:
-    from sqlalchemy import text
-    query = text('''
-        WITH ultimos AS (
-            SELECT 
-                m.leccion_id,
-                m.text AS ultimo_mensaje,
-                m.rol AS rol_ultimo_mensaje,
-                m.creado_en AS ultimo_mensaje_fecha,
-                ROW_NUMBER() OVER (PARTITION BY m.leccion_id ORDER BY m.creado_en DESC) as rn,
-                COUNT(m.id) OVER (PARTITION BY m.leccion_id) as total_mensajes
-            FROM ia.mensajes_tutor m
-            JOIN ia.lecciones l ON m.leccion_id = l.id
-            JOIN ia.rutas_aprendizaje r ON l.ruta_id = r.id
-            WHERE r.usuario_id = :usuario_id
-        )
-        SELECT 
-            u.leccion_id,
-            l.titulo AS leccion_titulo,
-            r.id AS ruta_id,
-            r.tema AS ruta_tema,
-            u.ultimo_mensaje,
-            u.rol_ultimo_mensaje,
-            u.ultimo_mensaje_fecha,
-            u.total_mensajes
-        FROM ultimos u
-        JOIN ia.lecciones l ON u.leccion_id = l.id
-        JOIN ia.rutas_aprendizaje r ON l.ruta_id = r.id
-        WHERE u.rn = 1
-        ORDER BY u.ultimo_mensaje_fecha DESC;
-    ''')
-    res = await db.execute(query, {"usuario_id": usuario_id})
-    filas = res.fetchall()
-    return [
-        schemas.ConversacionTutorResponse(
-            leccion_id=row.leccion_id,
-            leccion_titulo=row.leccion_titulo,
-            ruta_id=row.ruta_id,
-            ruta_tema=row.ruta_tema,
-            ultimo_mensaje=row.ultimo_mensaje,
-            rol_ultimo_mensaje=row.rol_ultimo_mensaje,
-            ultimo_mensaje_fecha=row.ultimo_mensaje_fecha,
-            total_mensajes=row.total_mensajes,
-        )
-        for row in filas
-    ]
-
-async def eliminar_historial_chat(db: AsyncSession, leccion_id: UUID, usuario_id: UUID) -> None:
-    # Validar que la lección pertenece a una ruta del usuario
-    leccion = await obtener_leccion_por_id(db, leccion_id)
-    ruta = await obtener_ruta_por_id(db, leccion.ruta_id, usuario_id)
-    if not ruta:
-        raise HTTPException(status_code=403, detail="No autorizado para modificar esta lección")
-
-    from sqlalchemy import delete
-    await db.execute(
-        delete(models.MensajeTutor).where(models.MensajeTutor.leccion_id == leccion_id)
-    )
-    await db.commit()
-
 

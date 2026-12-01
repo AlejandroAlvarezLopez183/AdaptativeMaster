@@ -189,6 +189,25 @@ async def salir_de_sala(
 ) -> None:
     await repository.marcar_desconexion_participante(db, sesion_id, usuario_id)
 
+
+async def finalizar_sala(
+    db: AsyncSession,
+    sesion_id: UUID,
+    usuario_id: UUID
+) -> None:
+    sesion = await repository.obtener_sesion_por_id(db, sesion_id)
+    if not sesion:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Sala de estudio no encontrada"
+        )
+    if sesion.creador_id != usuario_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Solo el creador de la sala puede finalizarla"
+        )
+    await repository.finalizar_sesion(db, sesion_id)
+
 async def listar_salas_publicas(
     db: AsyncSession
 ) -> List[schemas.SesionListItem]:
@@ -214,6 +233,98 @@ async def listar_salas_publicas(
             creada_en=s.creada_en
         ))
     return items
+
+
+async def listar_mis_sesiones(
+    db: AsyncSession,
+    usuario_id: UUID
+) -> List[schemas.SesionListItem]:
+    sesiones_db = await repository.listar_sesiones_usuario(db, usuario_id, limit=20)
+    if not sesiones_db:
+        return []
+
+    creadores_ids = list({s.creador_id for s in sesiones_db})
+    usuarios = await usuarios_services.obtener_usuarios_por_ids(db, creadores_ids)
+    creadores_dict = {u.id: u.nombre for u in usuarios}
+
+    items = []
+    for s in sesiones_db:
+        participantes_count = await repository.contar_participantes(db, s.id)
+        items.append(schemas.SesionListItem(
+            id=str(s.id),
+            creador_id=str(s.creador_id),
+            creador_nombre=creadores_dict.get(s.creador_id, "Estudiante"),
+            tema=s.tema,
+            codigo_invitacion=s.codigo_invitacion,
+            estado=s.estado,
+            participantes_count=participantes_count,
+            creada_en=s.creada_en
+        ))
+    return items
+
+
+async def generar_reto_ia_sala(
+    db: AsyncSession,
+    sesion_id: UUID
+) -> schemas.RetoColaborativoResponse:
+    from modules.compartido.openrouter_client import chat_completion_json
+    from modules.compartido.prompts import EXAMEN_GENERATION_PROMPT
+
+    sesion = await repository.obtener_sesion_por_id(db, sesion_id)
+    if not sesion:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Sala de estudio no encontrada"
+        )
+
+    prompt = EXAMEN_GENERATION_PROMPT.format(
+        tema_ruta=sesion.tema,
+        titulo_leccion=f"Reto colaborativo en vivo: {sesion.tema}",
+        tipo="Reto colaborativo grupal",
+        nivel="Intermedio",
+        dificultad="Progresiva",
+        resumen=f"Preguntas prácticas y conceptuales para debatir en equipo sobre {sesion.tema}",
+        num_preguntas=5,
+    )
+
+    try:
+        res_json = await chat_completion_json(
+            messages=[{"role": "user", "content": prompt}],
+            model_key="ruta",
+            temperature=0.65,
+            max_tokens=2500,
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"No se pudo generar el reto colaborativo con IA: {e}"
+        )
+
+    preguntas: List[schemas.RetoPregunta] = []
+    for p in res_json.get("preguntas", []):
+        opciones = p.get("opciones", [])
+        if not p.get("pregunta") or not isinstance(opciones, list) or len(opciones) < 2:
+            continue
+        idx_corr = int(p.get("respuesta_correcta", p.get("correcta", 0)))
+        if idx_corr < 0 or idx_corr >= len(opciones):
+            idx_corr = 0
+        preguntas.append(schemas.RetoPregunta(
+            pregunta=str(p["pregunta"]).strip(),
+            opciones=[str(o).strip() for o in opciones],
+            correcta=idx_corr,
+            explicacion=str(p.get("explicacion", "")).strip(),
+        ))
+
+    if not preguntas:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="La IA no devolvió preguntas válidas. Intenta generar otro reto."
+        )
+
+    return schemas.RetoColaborativoResponse(
+        tema=sesion.tema,
+        preguntas=preguntas,
+    )
 
 # ── Matchmaking y Endpoints de API_DOCS.md ───────────────────────────────────
 
@@ -249,24 +360,6 @@ async def buscar_companeros(
             tag_interes=tag,
             disponible=True
         ))
-
-    # Si hay pocos usuarios registrados aún, proveer compañeros recomendados para que la interfaz siempre sea rica
-    if len(companeros) < 3:
-        bots_demo = [
-            {"id": "demo-1", "nombre": "Camila Torres", "ruta": ruta_actual, "nivel": nivel_actual, "tag": "Machine Learning"},
-            {"id": "demo-2", "nombre": "David Méndez", "ruta": ruta_actual, "nivel": "Principiante", "tag": "Algoritmos"},
-            {"id": "demo-3", "nombre": "Sofía Morales", "ruta": "Frontend & APIs", "nivel": "Intermedio", "tag": "React & APIs"},
-        ]
-        for bot in bots_demo:
-            if len(companeros) < 5:
-                companeros.append(schemas.CompaneroSugerido(
-                    id=bot["id"],
-                    nombre=bot["nombre"],
-                    ruta_actual=bot["ruta"],
-                    nivel=bot["nivel"],
-                    tag_interes=bot["tag"],
-                    disponible=True
-                ))
 
     return schemas.BusquedaSesionesResponse(
         contexto_actual=schemas.ContextoActual(

@@ -54,12 +54,28 @@ async def actualizar_racha(db: AsyncSession, usuario_id: UUID):
     await db.commit()
     return racha
 
-async def marcar_leccion_completada(db: AsyncSession, usuario_id: UUID, leccion_id: UUID):
-    # Verificar si la lección existe
-    result = await db.execute(select(Leccion).where(Leccion.id == leccion_id))
+async def marcar_leccion_completada(
+    db: AsyncSession,
+    usuario_id: UUID,
+    leccion_id: UUID,
+    puntaje: int = 100,
+    xp: int = 50
+):
+    # Verificar que la lección exista y pertenezca a una ruta del usuario actual
+    result = await db.execute(
+        select(Leccion)
+        .join(RutaAprendizaje, Leccion.ruta_id == RutaAprendizaje.id)
+        .where(
+            Leccion.id == leccion_id,
+            RutaAprendizaje.usuario_id == usuario_id,
+        )
+    )
     leccion = result.scalars().first()
     if not leccion:
-        raise ValueError("La lección no existe")
+        raise ValueError("La lección no existe o no pertenece al usuario")
+
+    puntaje_val = max(0, min(100, int(puntaje)))
+    xp_val = max(10, min(500, int(xp)))
 
     # Verificar si ya está completada
     result_prog = await db.execute(
@@ -71,23 +87,31 @@ async def marcar_leccion_completada(db: AsyncSession, usuario_id: UUID, leccion_
     progreso = result_prog.scalars().first()
     
     if progreso and progreso.completado:
-        return progreso # Ya estaba completada
+        # Actualizar mejor puntaje e intentos si vuelve a jugarla/evaluarla
+        progreso.intentos = (progreso.intentos or 1) + 1
+        if puntaje_val > (progreso.puntaje or 0):
+            progreso.puntaje = puntaje_val
+        await db.commit()
+        return progreso
 
     if progreso:
         progreso.completado = True
+        progreso.puntaje = puntaje_val
+        progreso.intentos = (progreso.intentos or 0) + 1
         progreso.completado_en = datetime.utcnow()
     else:
         progreso = models.ProgresoLeccion(
             usuario_id=usuario_id,
             leccion_id=leccion_id,
             completado=True,
-            puntaje=100, # Por ahora estático
+            puntaje=puntaje_val,
+            intentos=1,
             completado_en=datetime.utcnow()
         )
         db.add(progreso)
     
     # Lógica de gamificación
-    await otorgar_xp(db, usuario_id, cantidad=50, motivo=f"Lección completada: {leccion.titulo}")
+    await otorgar_xp(db, usuario_id, cantidad=xp_val, motivo=f"Lección completada: {leccion.titulo}")
     await actualizar_racha(db, usuario_id)
     
     await db.commit()
@@ -101,17 +125,23 @@ async def obtener_dashboard(db: AsyncSession, usuario_id: UUID) -> schemas.Dashb
     )
     xp_total = result.scalar() or 0
     
-    # 2. Racha
+    # 2. Racha (si pasaron >1 días sin actividad, la racha actual visible es 0)
     result = await db.execute(
         select(models.Rachas).where(models.Rachas.usuario_id == usuario_id)
     )
     racha_obj = result.scalars().first()
+    hoy = date.today()
+    ayer = hoy - timedelta(days=1)
     if not racha_obj:
         racha_data = schemas.RachasResponse(dias_actuales=0, mejor_racha=0, ultima_actividad=None)
     else:
+        racha_vigente = (
+            racha_obj.ultima_actividad is not None
+            and racha_obj.ultima_actividad >= ayer
+        )
         racha_data = schemas.RachasResponse(
-            dias_actuales=racha_obj.dias_actuales, 
-            mejor_racha=racha_obj.mejor_racha, 
+            dias_actuales=racha_obj.dias_actuales if racha_vigente else 0,
+            mejor_racha=racha_obj.mejor_racha,
             ultima_actividad=racha_obj.ultima_actividad
         )
         
@@ -182,6 +212,7 @@ async def obtener_dashboard(db: AsyncSession, usuario_id: UUID) -> schemas.Dashb
         ultimos_xp=ultimos_xp,
         logros_obtenidos=[],
         progreso_ruta=progreso_general,
+        lecciones_completadas_total=total_completadas,
         habilidades=habilidades,
         actividad_semana=semana,
         conceptos_reforzar=conceptos_reforzar

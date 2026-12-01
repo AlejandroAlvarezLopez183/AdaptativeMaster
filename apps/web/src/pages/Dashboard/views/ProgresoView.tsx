@@ -45,7 +45,7 @@ export function ProgresoView() {
 
   const rachaActual = data?.racha?.dias_actuales || 0;
   const xpTotal = data?.xp_total || 0;
-  const leccionesCompletadas = data?.ultimos_xp?.filter(x => x.motivo.includes("Lección")).length || 0;
+  const leccionesCompletadas = data?.lecciones_completadas_total ?? 0;
 
   const stats = [
     {

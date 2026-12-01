@@ -67,6 +67,7 @@ export interface UserResponse {
 }
 
 export interface UserPerfilUpdate {
+  nombre?: string;
   nivel?: string;
   intereses?: string[];
   objetivos?: string;
@@ -81,15 +82,29 @@ export interface TutorChatResponse {
   creado_en: string;
 }
 
-export interface ConversacionTutor {
+export interface TutorConversacionResumen {
   leccion_id: string;
   leccion_titulo: string;
   ruta_id: string;
   ruta_tema: string;
   ultimo_mensaje: string;
-  ultimo_mensaje_fecha: string;
+  ultimo_rol: string;
+  ultimo_mensaje_en: string;
   total_mensajes: number;
-  rol_ultimo_mensaje?: string;
+}
+
+export interface PreguntaExamen {
+  pregunta: string;
+  opciones: string[];
+  respuesta_correcta: number;
+  explicacion: string;
+}
+
+export interface ExamenLeccionResponse {
+  leccion_id: string;
+  titulo: string;
+  tipo: string;
+  preguntas: PreguntaExamen[];
 }
 
 // Módulo Progreso
@@ -130,6 +145,7 @@ export interface DashboardProgresoResponse {
   ultimos_xp: XPHistorialResponse[];
   logros_obtenidos: LogrosResponse[];
   progreso_ruta: number;
+  lecciones_completadas_total?: number;
   habilidades: Habilidad[];
   actividad_semana: DiaTracker[];
   conceptos_reforzar: string[];
@@ -204,4 +220,16 @@ export interface SesionListItem {
   estado: string;
   participantes_count: number;
   creada_en: string;
+}
+
+export interface RetoPregunta {
+  pregunta: string;
+  opciones: string[];
+  correcta: number;
+  explicacion: string;
+}
+
+export interface RetoColaborativoResponse {
+  tema: string;
+  preguntas: RetoPregunta[];
 }

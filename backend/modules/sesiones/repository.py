@@ -140,10 +140,29 @@ async def listar_mensajes_recientes(
     result = await db.execute(
         select(MensajesSesion)
         .where(MensajesSesion.sesion_id == sesion_id)
-        .order_by(MensajesSesion.enviado_en.asc())
+        .order_by(MensajesSesion.enviado_en.desc())
         .limit(limit)
     )
-    return list(result.scalars().all())
+    rows = list(result.scalars().all())
+    rows.reverse()
+    return rows
+
+
+async def finalizar_sesion(
+    db: AsyncSession,
+    sesion_id: UUID
+) -> None:
+    await db.execute(
+        update(SesionesEstudio)
+        .where(SesionesEstudio.id == sesion_id)
+        .values(estado="finalizada")
+    )
+    await db.execute(
+        update(ParticipantesSesion)
+        .where(ParticipantesSesion.sesion_id == sesion_id)
+        .values(conectado=False)
+    )
+    await db.commit()
 
 async def obtener_ultima_sesion_usuario(
     db: AsyncSession, 
@@ -159,3 +178,25 @@ async def obtener_ultima_sesion_usuario(
         .order_by(SesionesEstudio.creada_en.desc())
     )
     return result.scalars().first()
+
+
+async def listar_sesiones_usuario(
+    db: AsyncSession,
+    usuario_id: UUID,
+    limit: int = 20
+) -> List[SesionesEstudio]:
+    from sqlalchemy import or_
+    result = await db.execute(
+        select(SesionesEstudio)
+        .outerjoin(ParticipantesSesion, ParticipantesSesion.sesion_id == SesionesEstudio.id)
+        .where(
+            or_(
+                SesionesEstudio.creador_id == usuario_id,
+                ParticipantesSesion.usuario_id == usuario_id,
+            )
+        )
+        .distinct()
+        .order_by(SesionesEstudio.estado.asc(), SesionesEstudio.creada_en.desc())
+        .limit(limit)
+    )
+    return list(result.scalars().all())

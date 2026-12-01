@@ -44,5 +44,15 @@ export const auth = {
         Authorization: `Bearer ${token}` 
       },
       body: JSON.stringify(data)
+    }),
+
+  cambiarPassword: (data: { current_password: string; new_password: string }, token: string) =>
+    apiFetch<{ message: string }>('/usuarios/cambiar-password', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
     })
 };

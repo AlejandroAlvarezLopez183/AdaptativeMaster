@@ -1,22 +1,48 @@
-import React, { useState } from "react";
-import { UserResponse, auth } from "@adaptativemaster/shared";
+import React, { useEffect, useState } from "react";
+import { UserResponse, auth, progresoClient } from "@adaptativemaster/shared";
 
 interface PerfilViewProps {
   user: UserResponse | null;
+  onUpdateUser?: (user: UserResponse) => void;
 }
 
-export function PerfilView({ user: initialUser }: PerfilViewProps) {
+export function PerfilView({ user: initialUser, onUpdateUser }: PerfilViewProps) {
   const [user, setUser] = useState<UserResponse | null>(initialUser);
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [rachaActual, setRachaActual] = useState<number>(0);
+  const [mejorRacha, setMejorRacha] = useState<number>(0);
 
   // Estados del form
   const [nivel, setNivel] = useState(user?.nivel || "Intermedio");
   const [interesesText, setInteresesText] = useState(user?.intereses?.join(", ") || "");
   const [objetivos, setObjetivos] = useState(user?.objetivos || "");
 
+  useEffect(() => {
+    setUser(initialUser);
+    if (initialUser) {
+      setNivel(initialUser.nivel || "Intermedio");
+      setInteresesText(initialUser.intereses?.join(", ") || "");
+      setObjetivos(initialUser.objetivos || "");
+    }
+  }, [initialUser]);
+
+  useEffect(() => {
+    const fetchRacha = async () => {
+      const token = localStorage.getItem("token");
+      if (!token) return;
+      try {
+        const res = await progresoClient.getResumen(token);
+        setRachaActual(res?.racha?.dias_actuales ?? 0);
+        setMejorRacha(res?.racha?.mejor_racha ?? 0);
+      } catch (err) {
+        console.error("Error cargando racha del perfil", err);
+      }
+    };
+    fetchRacha();
+  }, []);
+
   const nombre = user?.nombre?.split(" ")[0] || "Usuario";
-  const rachas = "0"; 
 
   const handleSave = async () => {
     setLoading(true);
@@ -37,6 +63,7 @@ export function PerfilView({ user: initialUser }: PerfilViewProps) {
 
       const updatedUser = await auth.updatePerfil(payload, token);
       setUser(updatedUser);
+      onUpdateUser?.(updatedUser);
       setIsEditing(false);
     } catch (error) {
       console.error("Error al guardar perfil", error);
@@ -179,8 +206,15 @@ export function PerfilView({ user: initialUser }: PerfilViewProps) {
           <h3 style={{ margin: '0 0 8px', fontSize: 12, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 600 }}>
             Racha actual
           </h3>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ fontSize: 20, fontWeight: 700, color: '#0F172A' }}>{rachas} días activos</span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <span style={{ fontSize: 20, fontWeight: 700, color: '#0F172A' }}>
+              {rachaActual} {rachaActual === 1 ? "día activo" : "días activos"}
+            </span>
+            {mejorRacha > 0 && (
+              <span style={{ fontSize: 12, color: '#64748B' }}>
+                Mejor racha: {mejorRacha} {mejorRacha === 1 ? "día" : "días"}
+              </span>
+            )}
           </div>
         </div>
 

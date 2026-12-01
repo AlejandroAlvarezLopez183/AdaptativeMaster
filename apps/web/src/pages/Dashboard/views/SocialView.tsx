@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef } from "react";
 import { 
-  sesionesClient, 
+  sesionesClient,
+  getWsBaseUrl,
   BusquedaSesionesResponse, 
   SesionDetalleResponse, 
   SesionListItem, 
-  MensajeSesionResponse 
+  MensajeSesionResponse,
+  RetoPregunta
 } from "@adaptativemaster/shared";
 
 interface SocialViewProps {
@@ -22,6 +24,7 @@ export function SocialView({ user }: SocialViewProps) {
   // Datos del Lobby
   const [matchmaking, setMatchmaking] = useState<BusquedaSesionesResponse | null>(null);
   const [salasPublicas, setSalasPublicas] = useState<SesionListItem[]>([]);
+  const [misSesiones, setMisSesiones] = useState<SesionListItem[]>([]);
   const [temaNuevo, setTemaNuevo] = useState<string>("");
   const [codigoUnirse, setCodigoUnirse] = useState<string>("");
   const [creandoSala, setCreandoSala] = useState<boolean>(false);
@@ -34,54 +37,23 @@ export function SocialView({ user }: SocialViewProps) {
   const [copiado, setCopiado] = useState<boolean>(false);
   const [salaTab, setSalaTab] = useState<"reto" | "notas">("reto");
 
-  // Estado del Reto Colaborativo
+  // Estado del Reto Colaborativo (generado dinámicamente con IA sobre el tema de la sala)
+  const [retosColaborativos, setRetosColaborativos] = useState<RetoPregunta[]>([]);
+  const [generandoReto, setGenerandoReto] = useState<boolean>(false);
+  const [aciertosEquipo, setAciertosEquipo] = useState<number>(0);
   const [indiceReto, setIndiceReto] = useState<number>(0);
   const [opcionSeleccionada, setOpcionSeleccionada] = useState<number | null>(null);
   const [retoRespondido, setRetoRespondido] = useState<boolean>(false);
   const [apuntesCompartidos, setApuntesCompartidos] = useState<string>(
-    "• Conceptos clave acordados en la sesión:\n- Entender la asincronía y el ciclo de eventos.\n- Manejo de excepciones en endpoints REST.\n- Implementación de pruebas unitarias y de integración."
+    "• Apuntes compartidos de la sesión:\n"
   );
+  const [ultimoEditorPizarra, setUltimoEditorPizarra] = useState<string>("");
+  const [finalizandoSala, setFinalizandoSala] = useState<boolean>(false);
+  const pizarraTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Referencias para WebSocket y scroll
   const wsRef = useRef<WebSocket | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
-
-  // Retos colaborativos predefinidos
-  const retosColaborativos = [
-    {
-      pregunta: "¿Cuál es la principal ventaja de utilizar WebSockets frente a peticiones HTTP tradicionales en aplicaciones interactivas?",
-      opciones: [
-        "Permite conexiones bidireccionales y de baja latencia en tiempo real sin polling continuo",
-        "Obliga al servidor a almacenar en caché todas las consultas en disco",
-        "Encripta automáticamente los datos sin necesidad de certificados SSL/TLS",
-        "Reduce el consumo de memoria RAM del cliente a cero"
-      ],
-      correcta: 0,
-      explicacion: "WebSockets mantiene un canal TCP abierto permanente que permite al servidor y al cliente enviarse mensajes mutuamente de manera instantánea con una sobrecarga mínima."
-    },
-    {
-      pregunta: "En una arquitectura de software modular, ¿por qué es fundamental evitar la importación cruzada de repositorios entre módulos distintos?",
-      opciones: [
-        "Porque PostgreSQL no permite realizar consultas con JOIN entre tablas de diferentes schemas",
-        "Para mantener el bajo acoplamiento y permitir que cada módulo evolucione o se extraiga de forma independiente",
-        "Porque TypeScript prohíbe importar más de 3 archivos en un mismo componente",
-        "Para acelerar la velocidad de compilación de Python en un 90%"
-      ],
-      correcta: 1,
-      explicacion: "El aislamiento modular garantiza que cada dominio sea dueño de sus datos y exponga servicios limpios, evitando dependencias circulares que rompen la mantenibilidad."
-    },
-    {
-      pregunta: "¿Qué mecanismo de Pydantic y FastAPI garantiza que las respuestas del LLM cumplan con el formato esperado antes de llegar al usuario?",
-      opciones: [
-        "Validación estricta de esquemas Pydantic con tipos de datos tipados y manejo de errores",
-        "El compilador JIT de Python que traduce prompts a código binario",
-        "El middleware de CORS que rechaza caracteres no válidos",
-        "Un archivo .env donde se guardan todas las respuestas válidas"
-      ],
-      correcta: 0,
-      explicacion: "Validar con modelos de Pydantic asegura que si la IA genera un JSON incompleto o malformado, el backend lo detecte de inmediato y aplique reintentos controlados."
-    }
-  ];
 
   // Cargar datos iniciales del Lobby
   useEffect(() => {
@@ -92,13 +64,15 @@ export function SocialView({ user }: SocialViewProps) {
     setLoading(true);
     setErrorMsg("");
     try {
-      const [busquedaData, salasData] = await Promise.all([
+      const [busquedaData, salasData, misSesionesData] = await Promise.all([
         sesionesClient.buscarCompaneros(token).catch(() => null),
-        sesionesClient.listarSalas(token).catch(() => [])
+        sesionesClient.listarSalas(token).catch(() => []),
+        sesionesClient.listarMisSesiones(token).catch(() => []),
       ]);
 
       if (busquedaData) setMatchmaking(busquedaData);
       if (salasData) setSalasPublicas(salasData);
+      if (misSesionesData) setMisSesiones(misSesionesData);
     } catch (err: any) {
       setErrorMsg("No se pudieron cargar los datos colaborativos.");
     } finally {
@@ -110,6 +84,11 @@ export function SocialView({ user }: SocialViewProps) {
   useEffect(() => {
     if (activeTab === "sala" && salaActual) {
       setMensajes(salaActual.mensajes_recientes || []);
+      setRetosColaborativos([]);
+      setIndiceReto(0);
+      setOpcionSeleccionada(null);
+      setRetoRespondido(false);
+      setAciertosEquipo(0);
       conectarWebSocket(salaActual.id);
     }
 
@@ -126,7 +105,7 @@ export function SocialView({ user }: SocialViewProps) {
   const conectarWebSocket = (sesionId: string) => {
     desconectarWebSocket();
 
-    const wsUrl = `ws://localhost:8000/api/sesiones/ws/${sesionId}?token=${token}`;
+    const wsUrl = `${getWsBaseUrl()}/sesiones/ws/${sesionId}?token=${token}`;
     const ws = new WebSocket(wsUrl);
 
     ws.onopen = () => {
@@ -138,19 +117,22 @@ export function SocialView({ user }: SocialViewProps) {
         const data = JSON.parse(event.data);
         if (data.type === "nuevo_mensaje" && data.mensaje) {
           setMensajes((prev) => [...prev, data.mensaje]);
-        } else if (data.type === "usuario_conectado") {
-          // Actualizar participantes si vienen en el payload
-          if (data.usuarios && salaActual) {
-            setSalaActual((prev) => prev ? {
-              ...prev,
-              participantes: data.usuarios.map((u: any) => ({
-                id: u.id,
-                usuario_id: u.id,
-                nombre: u.nombre,
-                conectado: true,
-                unido_en: new Date().toISOString()
-              }))
-            } : null);
+        } else if (data.type === "usuario_conectado" || data.type === "usuario_desconectado") {
+          if (Array.isArray(data.usuarios)) {
+            setSalaActual((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    participantes: data.usuarios.map((u: any) => ({
+                      id: u.id,
+                      usuario_id: u.id,
+                      nombre: u.nombre,
+                      conectado: true,
+                      unido_en: new Date().toISOString(),
+                    })),
+                  }
+                : null
+            );
           }
         } else if (data.type === "reto_actualizado" && data.payload) {
           if (typeof data.payload.indice === "number") {
@@ -159,7 +141,30 @@ export function SocialView({ user }: SocialViewProps) {
           if (typeof data.payload.opcion === "number") {
             setOpcionSeleccionada(data.payload.opcion);
             setRetoRespondido(true);
+          } else if (data.payload.opcion === null) {
+            setOpcionSeleccionada(null);
+            setRetoRespondido(false);
           }
+        } else if (data.type === "retos_generados" && Array.isArray(data.preguntas)) {
+          setRetosColaborativos(data.preguntas);
+          setIndiceReto(0);
+          setOpcionSeleccionada(null);
+          setRetoRespondido(false);
+          setAciertosEquipo(0);
+          setGenerandoReto(false);
+        } else if (data.type === "pizarra_actualizada" && typeof data.contenido === "string") {
+          if (!user || data.emisor_id !== user.id) {
+            setApuntesCompartidos(data.contenido);
+            if (data.emisor_nombre && data.emisor_nombre !== "Sistema") {
+              setUltimoEditorPizarra(data.emisor_nombre);
+            }
+          }
+        } else if (data.type === "sala_finalizada") {
+          desconectarWebSocket();
+          setSalaActual(null);
+          setActiveTab("lobby");
+          setErrorMsg(data.message || "La sala de estudio fue finalizada por su creador.");
+          cargarDatosLobby();
         }
       } catch (e) {
         // Ignorar mensajes no parseables
@@ -245,6 +250,41 @@ export function SocialView({ user }: SocialViewProps) {
     cargarDatosLobby();
   };
 
+  // Finalizar sala (solo creador)
+  const handleFinalizarSala = async () => {
+    if (!salaActual || finalizandoSala) return;
+    setFinalizandoSala(true);
+    try {
+      await sesionesClient.finalizarSala(token, salaActual.id);
+      desconectarWebSocket();
+      setSalaActual(null);
+      setActiveTab("lobby");
+      cargarDatosLobby();
+    } catch (err: any) {
+      setErrorMsg(err.message || "No se pudo finalizar la sala.");
+    } finally {
+      setFinalizandoSala(false);
+    }
+  };
+
+  // Sincronizar edición de la pizarra colaborativa por WebSocket
+  const handleApuntesChange = (nuevoTexto: string) => {
+    setApuntesCompartidos(nuevoTexto);
+    if (pizarraTimerRef.current) {
+      clearTimeout(pizarraTimerRef.current);
+    }
+    pizarraTimerRef.current = setTimeout(() => {
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        wsRef.current.send(
+          JSON.stringify({
+            type: "pizarra_sync",
+            contenido: nuevoTexto,
+          })
+        );
+      }
+    }, 200);
+  };
+
   // Enviar mensaje de chat
   const handleEnviarMensaje = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -270,10 +310,36 @@ export function SocialView({ user }: SocialViewProps) {
     }
   };
 
+  // Generar reto colaborativo con IA sobre el tema de la sala
+  const handleGenerarRetoIA = async () => {
+    if (!salaActual || generandoReto) return;
+    setGenerandoReto(true);
+    setErrorMsg("");
+    try {
+      const res = await sesionesClient.generarRetoIA(token, salaActual.id);
+      if (res.preguntas && res.preguntas.length > 0) {
+        setRetosColaborativos(res.preguntas);
+        setIndiceReto(0);
+        setOpcionSeleccionada(null);
+        setRetoRespondido(false);
+        setAciertosEquipo(0);
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || "No se pudo generar el reto con IA.");
+    } finally {
+      setGenerandoReto(false);
+    }
+  };
+
   // Sincronizar respuesta a reto colaborativo
   const handleResponderReto = (opcionIndex: number) => {
+    const reto = retosColaborativos[indiceReto];
+    if (!reto) return;
     setOpcionSeleccionada(opcionIndex);
     setRetoRespondido(true);
+    if (opcionIndex === reto.correcta) {
+      setAciertosEquipo((prev) => prev + 1);
+    }
 
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({
@@ -288,6 +354,7 @@ export function SocialView({ user }: SocialViewProps) {
 
   // Siguiente reto sincronizado
   const handleSiguienteReto = () => {
+    if (retosColaborativos.length === 0) return;
     const siguiente = (indiceReto + 1) % retosColaborativos.length;
     setIndiceReto(siguiente);
     setOpcionSeleccionada(null);
@@ -420,6 +487,28 @@ export function SocialView({ user }: SocialViewProps) {
               </svg>
             </button>
 
+            {/* Botón finalizar sala (solo creador) */}
+            {user && salaActual.creador_id === user.id && (
+              <button
+                onClick={handleFinalizarSala}
+                disabled={finalizandoSala}
+                style={{
+                  background: "#DC2626",
+                  border: "none",
+                  color: "#FFFFFF",
+                  borderRadius: 8,
+                  padding: "8px 14px",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: finalizandoSala ? "wait" : "pointer",
+                  opacity: finalizandoSala ? 0.7 : 1,
+                  transition: "all 0.15s ease"
+                }}
+              >
+                {finalizandoSala ? "Cerrando..." : "Finalizar sala"}
+              </button>
+            )}
+
             {/* Botón salir */}
             <button
               onClick={handleSalirDeSala}
@@ -495,14 +584,91 @@ export function SocialView({ user }: SocialViewProps) {
             {/* Contenido de la actividad */}
             <div style={{ flex: 1, padding: 24, overflowY: "auto" }}>
               {salaTab === "reto" ? (
+                !retoActual ? (
+                  <div style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    textAlign: "center",
+                    padding: "40px 20px",
+                    height: "100%",
+                    gap: 14
+                  }}>
+                    <div style={{
+                      width: 52,
+                      height: 52,
+                      borderRadius: 14,
+                      background: "#EFF6FF",
+                      border: "1px solid #DBEAFE",
+                      color: "#2563EB",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: 24
+                    }}>
+                      ✨
+                    </div>
+                    <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "#0F172A" }}>
+                      Reto IA sobre "{salaActual.tema}"
+                    </h3>
+                    <p style={{ margin: 0, fontSize: 13.5, color: "#64748B", maxWidth: 420, lineHeight: 1.55 }}>
+                      Genera un set de 5 preguntas técnicas adaptadas al tema real de esta sala. Todos los participantes conectados recibirán el mismo reto en tiempo real.
+                    </p>
+                    <button
+                      onClick={handleGenerarRetoIA}
+                      disabled={generandoReto}
+                      style={{
+                        marginTop: 6,
+                        background: generandoReto ? "#94A3B8" : "#2563EB",
+                        color: "#FFFFFF",
+                        border: "none",
+                        borderRadius: 10,
+                        padding: "11px 22px",
+                        fontSize: 14,
+                        fontWeight: 600,
+                        cursor: generandoReto ? "wait" : "pointer",
+                        boxShadow: "0 2px 6px rgba(37,99,235,0.22)"
+                      }}
+                    >
+                      {generandoReto ? "Generando preguntas con IA..." : "✨ Generar reto con IA"}
+                    </button>
+                  </div>
+                ) : (
                 <div>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: "#2563EB", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                      Pregunta {indiceReto + 1} de {retosColaborativos.length}
-                    </span>
-                    <span style={{ fontSize: 12, color: "#64748B" }}>
-                      Sincronizado en tiempo real con tu equipo
-                    </span>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, flexWrap: "wrap", gap: 8 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: "#2563EB", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                        Pregunta {indiceReto + 1} de {retosColaborativos.length}
+                      </span>
+                      <span style={{
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        color: "#059669",
+                        background: "#ECFDF5",
+                        border: "1px solid #A7F3D0",
+                        padding: "2px 8px",
+                        borderRadius: 10
+                      }}>
+                        Aciertos del equipo: {aciertosEquipo}
+                      </span>
+                    </div>
+                    <button
+                      onClick={handleGenerarRetoIA}
+                      disabled={generandoReto}
+                      style={{
+                        background: "#F8FAFC",
+                        border: "1px solid #CBD5E1",
+                        color: "#334155",
+                        borderRadius: 7,
+                        padding: "5px 10px",
+                        fontSize: 12,
+                        fontWeight: 600,
+                        cursor: generandoReto ? "wait" : "pointer"
+                      }}
+                    >
+                      {generandoReto ? "Generando..." : "↻ Nuevo reto IA"}
+                    </button>
                   </div>
 
                   <h3 style={{ fontSize: 16, fontWeight: 700, color: "#0F172A", lineHeight: 1.45, margin: "0 0 20px" }}>
@@ -619,14 +785,22 @@ export function SocialView({ user }: SocialViewProps) {
                     </button>
                   )}
                 </div>
+                )
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-                  <label style={{ fontSize: 13, fontWeight: 600, color: "#0F172A", marginBottom: 8 }}>
-                    Notas compartidas del equipo (edición colaborativa):
-                  </label>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+                    <label style={{ fontSize: 13, fontWeight: 600, color: "#0F172A" }}>
+                      Notas compartidas del equipo (sincronizadas en vivo):
+                    </label>
+                    {ultimoEditorPizarra && (
+                      <span style={{ fontSize: 11, color: "#2563EB", fontWeight: 600 }}>
+                        Actualizado por {ultimoEditorPizarra}
+                      </span>
+                    )}
+                  </div>
                   <textarea
                     value={apuntesCompartidos}
-                    onChange={(e) => setApuntesCompartidos(e.target.value)}
+                    onChange={(e) => handleApuntesChange(e.target.value)}
                     style={{
                       flex: 1,
                       minHeight: 220,
@@ -642,7 +816,7 @@ export function SocialView({ user }: SocialViewProps) {
                     }}
                   />
                   <div style={{ fontSize: 11, color: "#64748B", marginTop: 8 }}>
-                    💡 Los apuntes quedan registrados en la sesión para que todos los miembros puedan repasarlos al terminar.
+                    💡 Cualquier cambio que escribas aquí se sincroniza en tiempo real con todos los participantes conectados en la sala.
                   </div>
                 </div>
               )}
@@ -704,7 +878,7 @@ export function SocialView({ user }: SocialViewProps) {
                 </div>
               ) : (
                 mensajes.map((m) => {
-                  const esMio = user && m.usuario_nombre === user.nombre;
+                  const esMio = user && (m.usuario_id === user.id || m.usuario_nombre === user.nombre);
                   return (
                     <div
                       key={m.id}
@@ -831,11 +1005,61 @@ export function SocialView({ user }: SocialViewProps) {
             <div style={{ fontSize: 11, fontWeight: 600, color: "#64748B" }}>Salas Activas</div>
           </div>
           <div style={{ textAlign: "center", background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 12, padding: "14px 20px" }}>
-            <div style={{ fontSize: 22, fontWeight: 800, color: "#10B981" }}>+50 XP</div>
-            <div style={{ fontSize: 11, fontWeight: 600, color: "#64748B" }}>Bono Grupal</div>
+            <div style={{ fontSize: 22, fontWeight: 800, color: "#059669" }}>{misSesiones.length}</div>
+            <div style={{ fontSize: 11, fontWeight: 600, color: "#64748B" }}>Mis Sesiones</div>
           </div>
         </div>
       </div>
+
+      {/* Banner de reingreso rápido si el usuario tiene una sala activa */}
+      {(() => {
+        const sesionActiva = misSesiones.find((s) => s.estado === "activa");
+        if (!sesionActiva) return null;
+        return (
+          <div style={{
+            background: "#EFF6FF",
+            border: "1px solid #BFDBFE",
+            borderRadius: 14,
+            padding: "16px 22px",
+            marginBottom: 24,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 16,
+            flexWrap: "wrap"
+          }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#10B981", flexShrink: 0 }} />
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "#1D4ED8", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                  Sesión activa en la que participas
+                </div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: "#0F172A", marginTop: 2 }}>
+                  {sesionActiva.tema}{" "}
+                  <span style={{ fontSize: 12, fontWeight: 600, color: "#64748B" }}>
+                    (Código: {sesionActiva.codigo_invitacion})
+                  </span>
+                </div>
+              </div>
+            </div>
+            <button
+              onClick={() => handleEntrarASala(sesionActiva.codigo_invitacion)}
+              style={{
+                background: "#2563EB",
+                color: "#FFFFFF",
+                border: "none",
+                borderRadius: 8,
+                padding: "9px 18px",
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: "pointer"
+              }}
+            >
+              Volver a la sala →
+            </button>
+          </div>
+        );
+      })()}
 
       {errorMsg && (
         <div style={{
@@ -848,6 +1072,97 @@ export function SocialView({ user }: SocialViewProps) {
           fontSize: 13
         }}>
           {errorMsg}
+        </div>
+      )}
+
+      {/* Mis sesiones recientes (salas creadas o a las que te uniste) */}
+      {misSesiones.length > 0 && (
+        <div style={{
+          background: "#FFFFFF",
+          border: "1px solid #E2E8F0",
+          borderRadius: 14,
+          padding: "20px 24px",
+          marginBottom: 28,
+          boxShadow: "0 1px 3px rgba(0,0,0,0.03)"
+        }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "#0F172A" }}>
+                Mis sesiones de estudio
+              </h2>
+              <p style={{ margin: "2px 0 0", fontSize: 12.5, color: "#64748B" }}>
+                Historial de salas que creaste o a las que te uniste recientemente.
+              </p>
+            </div>
+            <span style={{ fontSize: 12, fontWeight: 600, color: "#64748B" }}>
+              {misSesiones.length} {misSesiones.length === 1 ? "sesión" : "sesiones"}
+            </span>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 12 }}>
+            {misSesiones.map((s) => {
+              const estaActiva = s.estado === "activa";
+              return (
+                <div
+                  key={s.id}
+                  style={{
+                    border: "1px solid #E2E8F0",
+                    borderRadius: 10,
+                    padding: "14px 16px",
+                    background: estaActiva ? "#F8FAFC" : "#FFFFFF",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <span style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      padding: "2px 8px",
+                      borderRadius: 10,
+                      background: estaActiva ? "#ECFDF5" : "#F1F5F9",
+                      color: estaActiva ? "#059669" : "#64748B",
+                      border: `1px solid ${estaActiva ? "#A7F3D0" : "#E2E8F0"}`
+                    }}>
+                      {estaActiva ? "● Activa" : "Finalizada"}
+                    </span>
+                    <span style={{ fontSize: 11.5, fontFamily: "monospace", fontWeight: 700, color: "#475569" }}>
+                      {s.codigo_invitacion}
+                    </span>
+                  </div>
+
+                  <div style={{ fontSize: 14, fontWeight: 700, color: "#0F172A" }}>
+                    {s.tema}
+                  </div>
+
+                  <div style={{ fontSize: 12, color: "#64748B" }}>
+                    Por {s.creador_nombre} • {new Date(s.creada_en).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}
+                  </div>
+
+                  {estaActiva && (
+                    <button
+                      onClick={() => handleEntrarASala(s.codigo_invitacion)}
+                      style={{
+                        marginTop: 4,
+                        background: "#0F172A",
+                        color: "#FFFFFF",
+                        border: "none",
+                        borderRadius: 7,
+                        padding: "7px 12px",
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        alignSelf: "flex-start"
+                      }}
+                    >
+                      Reingresar →
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 

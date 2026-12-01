@@ -49,6 +49,21 @@ export default function Dashboard() {
     };
 
     fetchUser();
+
+    // Sincronizar usuario si otra pestaña del mismo navegador cambia de sesión
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'token') {
+        if (!e.newValue) {
+          navigate('/login');
+        } else {
+          auth.getMe(e.newValue)
+            .then((newUser) => setUser(newUser))
+            .catch(() => navigate('/login'));
+        }
+      }
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
   }, [navigate]);
 
   const handleLogout = () => {
@@ -167,7 +182,7 @@ export default function Dashboard() {
           ) : active === "config" ? (
             <ConfigView onLogout={handleLogout} user={user} onUpdateUser={setUser} />
           ) : active === "perfil" ? (
-            <PerfilView user={user} />
+            <PerfilView user={user} onUpdateUser={setUser} />
           ) : active === "progreso" ? (
             <ProgresoView />
           ) : active === "social" ? (
@@ -186,7 +201,11 @@ export default function Dashboard() {
               }}
             />
           ) : active === "examen" ? (
-            <ExamenView onBack={() => setActive("leccion_duolingo")} onComplete={() => setActive("leccion_duolingo")} />
+            <ExamenView
+              leccionId={selectedLeccionId}
+              onBack={() => setActive("leccion_duolingo")}
+              onComplete={() => setActive("leccion_duolingo")}
+            />
           ) : active === "minijuego" ? (
             <MinijuegoView
               leccionId={selectedLeccionId}
@@ -204,7 +223,13 @@ export default function Dashboard() {
               onComplete={() => setActive("leccion_duolingo")}
             />
           ) : active === "tutor" ? (
-            <TutorView setActive={setActive} rutaId={selectedRutaId} leccionId={selectedLeccionId} />
+            <TutorView
+              setActive={setActive}
+              rutaId={selectedRutaId}
+              leccionId={selectedLeccionId}
+              onSelectRuta={setSelectedRutaId}
+              onSelectLeccion={setSelectedLeccionId}
+            />
           ) : active === "ruta_detalle" ? (
             <RutaDetalleView setActive={setActive} rutaId={selectedRutaId} onSelectLeccion={setSelectedLeccionId} />
           ) : active === "aprendizaje" ? (

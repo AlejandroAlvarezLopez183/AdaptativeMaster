@@ -6,7 +6,6 @@ import { ConfigCuenta } from "./ConfigSections/ConfigCuenta";
 import { ConfigNotificaciones } from "./ConfigSections/ConfigNotificaciones";
 import { ConfigPrivacidad } from "./ConfigSections/ConfigPrivacidad";
 import { ConfigPreferencias } from "./ConfigSections/ConfigPreferencias";
-import { ConfigIdioma } from "./ConfigSections/ConfigIdioma";
 import { ConfigSeguridad } from "./ConfigSections/ConfigSeguridad";
 
 interface ConfigViewProps {
@@ -67,19 +66,6 @@ export function ConfigView({ onLogout, user, onUpdateUser }: ConfigViewProps) {
       action: () => setActiveSection("preferencias")
     },
     {
-      id: "idioma",
-      label: "Idioma",
-      desc: "Español (predeterminado)",
-      icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0284C7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="10" />
-          <line x1="2" y1="12" x2="22" y2="12" />
-          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-        </svg>
-      ),
-      action: () => setActiveSection("idioma")
-    },
-    {
       id: "seguridad",
       label: "Seguridad",
       desc: "Cambio de contraseña y credenciales",
@@ -119,7 +105,6 @@ export function ConfigView({ onLogout, user, onUpdateUser }: ConfigViewProps) {
         {activeSection === "notificaciones" && <ConfigNotificaciones {...commonProps} />}
         {activeSection === "privacidad" && <ConfigPrivacidad {...commonProps} />}
         {activeSection === "preferencias" && <ConfigPreferencias {...commonProps} />}
-        {activeSection === "idioma" && <ConfigIdioma {...commonProps} />}
         {activeSection === "seguridad" && <ConfigSeguridad onBack={commonProps.onBack} />}
       </div>
     );

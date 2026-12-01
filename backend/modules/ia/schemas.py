@@ -19,15 +19,15 @@ class MensajeTutorResponse(MensajeTutorBase):
     class Config:
         from_attributes = True
 
-class ConversacionTutorResponse(BaseModel):
+class ConversacionTutorResumen(BaseModel):
     leccion_id: UUID
     leccion_titulo: str
     ruta_id: UUID
     ruta_tema: str
     ultimo_mensaje: str
-    ultimo_mensaje_fecha: datetime
+    ultimo_rol: str
+    ultimo_mensaje_en: datetime
     total_mensajes: int
-    rol_ultimo_mensaje: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -90,3 +90,17 @@ class RutaDetalleResponse(RutaAprendizajeResponse):
     objetivo: str
     nivel: str
     temario: List[TemaRuta]
+
+
+class PreguntaExamen(BaseModel):
+    pregunta: str
+    opciones: List[str]
+    respuesta_correcta: int
+    explicacion: str = ""
+
+
+class ExamenLeccionResponse(BaseModel):
+    leccion_id: UUID
+    titulo: str
+    tipo: str = "quiz"
+    preguntas: List[PreguntaExamen]

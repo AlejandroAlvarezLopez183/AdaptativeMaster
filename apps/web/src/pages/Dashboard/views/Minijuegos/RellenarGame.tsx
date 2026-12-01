@@ -46,32 +46,33 @@ export function RellenarGame({ datos, onComplete }: RellenarGameProps) {
   const partes = ejercicio.frase.split("___");
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 32, alignItems: "center", width: "100%", maxWidth: 680, margin: "0 auto" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 28, alignItems: "center", width: "100%", maxWidth: 680, margin: "0 auto" }}>
       {/* Progress */}
-      <div style={{ display: "flex", justifyContent: "space-between", width: "100%", color: "#8FA8AA", fontSize: 14, fontWeight: 600 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", width: "100%", color: "#64748B", fontSize: 13.5, fontWeight: 600 }}>
         <span>Pregunta {index + 1} de {ejercicios.length}</span>
-        <span> {score} XP</span>
+        <span style={{ color: "#2563EB" }}>{score} XP</span>
       </div>
 
       {/* Frase con hueco */}
       <div style={{
-        background: "rgba(23,60,62,0.4)", border: "1px solid rgba(245,243,238,0.08)",
-        borderRadius: 20, padding: "36px 32px", width: "100%", textAlign: "center"
+        background: "#F8FAFC", border: "1px solid #E2E8F0",
+        borderRadius: 14, padding: "28px 24px", width: "100%", textAlign: "center"
       }}>
-        <p style={{ color: "#F5F3EE", fontSize: 22, lineHeight: 1.8, fontWeight: 500, margin: 0 }}>
+        <p style={{ color: "#0F172A", fontSize: 19, lineHeight: 1.75, fontWeight: 500, margin: 0 }}>
           {partes[0]}
           <span style={{
-            display: "inline-block", minWidth: 120, borderBottom: `3px solid ${confirmado ? (seleccion === ejercicio.respuesta ? "#45C893" : "#F2637B") : "#E8B94A"}`,
-            color: confirmado ? (seleccion === ejercicio.respuesta ? "#45C893" : "#F2637B") : "#E8B94A",
-            padding: "0 12px", fontWeight: 700, transition: "all 0.3s"
+            display: "inline-block", minWidth: 110,
+            borderBottom: `2.5px solid ${confirmado ? (seleccion === ejercicio.respuesta ? "#059669" : "#DC2626") : "#2563EB"}`,
+            color: confirmado ? (seleccion === ejercicio.respuesta ? "#059669" : "#DC2626") : "#1D4ED8",
+            padding: "0 10px", fontWeight: 700, transition: "all 0.2s"
           }}>
-            {seleccion || " "}
+            {seleccion || "___"}
           </span>
           {partes[1]}
         </p>
         {confirmado && (
-          <p style={{ color: seleccion === ejercicio.respuesta ? "#45C893" : "#F2637B", marginTop: 16, fontSize: 14 }}>
-            {seleccion === ejercicio.respuesta ? " ¡Correcto!" : ` La respuesta correcta era: "${ejercicio.respuesta}"`}
+          <p style={{ color: seleccion === ejercicio.respuesta ? "#059669" : "#DC2626", marginTop: 14, marginBottom: 0, fontSize: 13.5, fontWeight: 600 }}>
+            {seleccion === ejercicio.respuesta ? "¡Correcto!" : `La respuesta correcta era: "${ejercicio.respuesta}"`}
           </p>
         )}
       </div>
@@ -79,21 +80,22 @@ export function RellenarGame({ datos, onComplete }: RellenarGameProps) {
       {/* Opciones */}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, width: "100%" }}>
         {ejercicio.opciones.map(op => {
-          let bg = "rgba(23,60,62,0.4)";
-          let border = "rgba(245,243,238,0.1)";
-          let color = "#F5F3EE";
+          let bg = "#FFFFFF";
+          let border = "#CBD5E1";
+          let color = "#0F172A";
           if (confirmado) {
-            if (op === ejercicio.respuesta) { bg = "rgba(69,200,147,0.15)"; border = "#45C893"; color = "#45C893"; }
-            else if (op === seleccion) { bg = "rgba(242,99,123,0.15)"; border = "#F2637B"; color = "#F2637B"; }
+            if (op === ejercicio.respuesta) { bg = "#ECFDF5"; border = "#059669"; color = "#047857"; }
+            else if (op === seleccion) { bg = "#FEF2F2"; border = "#DC2626"; color = "#B91C1C"; }
+            else { bg = "#F8FAFC"; border = "#E2E8F0"; color = "#94A3B8"; }
           } else if (op === seleccion) {
-            bg = "rgba(232,185,74,0.15)"; border = "#E8B94A"; color = "#E8B94A";
+            bg = "#EFF6FF"; border = "#2563EB"; color = "#1D4ED8";
           }
           return (
             <button key={op} onClick={() => handleSeleccionar(op)} disabled={confirmado}
               style={{
-                background: bg, border: `2px solid ${border}`, borderRadius: 12, padding: "16px",
-                color, fontSize: 16, fontWeight: 600, cursor: confirmado ? "default" : "pointer",
-                transition: "all 0.2s", fontFamily: "Inter, sans-serif"
+                background: bg, border: `1.5px solid ${border}`, borderRadius: 10, padding: "14px 16px",
+                color, fontSize: 15, fontWeight: 600, cursor: confirmado ? "default" : "pointer",
+                transition: "all 0.15s ease"
               }}>
               {op}
             </button>
@@ -106,11 +108,11 @@ export function RellenarGame({ datos, onComplete }: RellenarGameProps) {
         onClick={handleConfirmar}
         disabled={!seleccion || confirmado}
         style={{
-          background: seleccion && !confirmado ? "#E8B94A" : "rgba(23,60,62,0.4)",
-          color: seleccion && !confirmado ? "#0F2A2E" : "#8FA8AA",
-          border: "none", borderRadius: 12, padding: "14px 48px",
-          fontSize: 16, fontWeight: 700, cursor: seleccion && !confirmado ? "pointer" : "default",
-          transition: "all 0.2s"
+          background: seleccion && !confirmado ? "#0F172A" : "#F1F5F9",
+          color: seleccion && !confirmado ? "#FFFFFF" : "#94A3B8",
+          border: "none", borderRadius: 10, padding: "12px 36px",
+          fontSize: 14, fontWeight: 600, cursor: seleccion && !confirmado ? "pointer" : "not-allowed",
+          transition: "all 0.15s ease"
         }}>
         Confirmar →
       </button>

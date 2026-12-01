@@ -32,3 +32,12 @@ async def actualizar_perfil(
     db: AsyncSession = Depends(get_db)
 ):
     return await services.actualizar_perfil(db, current_user, update_data)
+
+@router.put("/cambiar-password")
+async def cambiar_password(
+    payload: schemas.PasswordChangeRequest,
+    current_user: models.Usuario = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    await services.cambiar_password(db, current_user, payload)
+    return {"message": "Contraseña actualizada correctamente"}

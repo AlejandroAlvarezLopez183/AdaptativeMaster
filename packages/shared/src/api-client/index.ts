@@ -13,6 +13,17 @@ const getBaseUrl = () => {
 
 const API_BASE_URL = getBaseUrl();
 
+export function getWsBaseUrl(): string {
+  if (typeof window !== "undefined" && window.location) {
+    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const host = window.location.hostname;
+    // En desarrollo local el backend escucha en el puerto 8000
+    const port = window.location.port === "5173" ? "8000" : window.location.port;
+    return `${proto}//${host}${port ? `:${port}` : ""}/api`;
+  }
+  return API_BASE_URL.replace(/^http/, "ws");
+}
+
 export async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE_URL}${path}`, options);
   if (!res.ok) {

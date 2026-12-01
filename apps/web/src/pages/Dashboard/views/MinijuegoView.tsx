@@ -123,35 +123,52 @@ export function MinijuegoView({ leccionId, onBack, onComplete, tipoMinijuego, da
 
           <div style={{ display: "flex", gap: 12, justifyContent: "center" }}>
             {!victory && (
-              <button onClick={onBack}
-                style={{
-                  background: "#FFFFFF", color: "#475569",
-                  border: "1px solid #CBD5E1", borderRadius: 8,
-                  padding: "10px 20px", fontSize: 14, fontWeight: 600, cursor: "pointer"
-                }}>
-                Volver
-              </button>
+              <>
+                <button onClick={() => { setFinalScore(null); setVictory(false); }}
+                  style={{
+                    background: "#2563EB", color: "#FFFFFF",
+                    border: "none", borderRadius: 8,
+                    padding: "10px 20px", fontSize: 14, fontWeight: 600, cursor: "pointer"
+                  }}>
+                  Reintentar
+                </button>
+                <button onClick={onBack}
+                  style={{
+                    background: "#FFFFFF", color: "#475569",
+                    border: "1px solid #CBD5E1", borderRadius: 8,
+                    padding: "10px 20px", fontSize: 14, fontWeight: 600, cursor: "pointer"
+                  }}>
+                  Volver
+                </button>
+              </>
             )}
-            <button onClick={async () => {
-              if (victory && leccionId) {
-                const token = localStorage.getItem('token');
-                if (token) {
-                  try {
-                    await progresoClient.completarLeccion(leccionId, token);
-                  } catch (e) {
-                    console.error(e);
+            {victory && (
+              <button onClick={async () => {
+                if (leccionId) {
+                  const token = localStorage.getItem('token');
+                  if (token) {
+                    const xpReal = Math.max(25, Math.min(300, finalScore));
+                    const puntajeReal = Math.max(60, Math.min(100, Math.round((finalScore / 300) * 100)));
+                    try {
+                      await progresoClient.completarLeccion(leccionId, token, {
+                        puntaje: puntajeReal,
+                        xp: xpReal,
+                      });
+                    } catch (e) {
+                      console.error(e);
+                    }
                   }
                 }
-              }
-              onComplete();
-            }}
-              style={{
-                background: "#0F172A", color: "#FFFFFF", border: "none", borderRadius: 8,
-                padding: "10px 24px", fontSize: 14, fontWeight: 600, cursor: "pointer",
-                transition: "all 0.15s ease"
-              }}>
-              Continuar la ruta →
-            </button>
+                onComplete();
+              }}
+                style={{
+                  background: "#0F172A", color: "#FFFFFF", border: "none", borderRadius: 8,
+                  padding: "10px 24px", fontSize: 14, fontWeight: 600, cursor: "pointer",
+                  transition: "all 0.15s ease"
+                }}>
+                Continuar la ruta →
+              </button>
+            )}
           </div>
         </div>
       </div>

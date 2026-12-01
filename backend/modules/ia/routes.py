@@ -14,30 +14,52 @@ async def obtener_mis_rutas(
     db: AsyncSession = Depends(get_db),
     current_user: Usuario = Depends(get_current_user)
 ):
+    from sqlalchemy.future import select
+    from modules.progreso.models import ProgresoLeccion
+
     rutas = await services.listar_rutas(db, current_user.id)
-    rutas_response = []
+
+    # Consultar todas las lecciones completadas del usuario en una sola query
+    result_progreso = await db.execute(
+        select(ProgresoLeccion.leccion_id).where(
+            ProgresoLeccion.usuario_id == current_user.id,
+            ProgresoLeccion.completado == True
+        )
+    )
+    completadas_ids = set(result_progreso.scalars().all())
+
+    rutas_en_curso = []
+    rutas_completadas = []
+
     for r in rutas:
-        # Simulamos o calculamos estadísticas. 
-        # La BD de IA actualmente solo guarda las lecciones generadas.
-        lecciones_totales = len(r.lecciones) if r.lecciones else 0
-        rutas_response.append(schemas.RutaAprendizajeResponse(
+        lecciones_ordenadas = sorted(r.lecciones, key=lambda x: x.orden) if r.lecciones else []
+        lecciones_totales = len(lecciones_ordenadas)
+        lecciones_completadas = sum(1 for l in lecciones_ordenadas if l.id in completadas_ids)
+        progreso_porcentaje = int((lecciones_completadas / lecciones_totales) * 100) if lecciones_totales > 0 else 0
+        esta_completada = lecciones_totales > 0 and lecciones_completadas == lecciones_totales
+
+        ruta_resp = schemas.RutaAprendizajeResponse(
             id=r.id,
             usuario_id=r.usuario_id,
             tema=r.tema,
             titulo=r.tema,
             nivel_objetivo=r.nivel_objetivo,
-            estado=r.estado or "en_curso",
+            estado="completado" if esta_completada else (r.estado or "en_curso"),
             generada_en=r.generada_en,
-            lecciones=r.lecciones,
-            progreso_porcentaje=0,
-            lecciones_completadas=0,
+            lecciones=lecciones_ordenadas,
+            progreso_porcentaje=progreso_porcentaje,
+            lecciones_completadas=lecciones_completadas,
             lecciones_totales=lecciones_totales
-        ))
+        )
+        if esta_completada:
+            rutas_completadas.append(ruta_resp)
+        else:
+            rutas_en_curso.append(ruta_resp)
 
     return schemas.RutasDashboardResponse(
-        en_curso=rutas_response,
+        en_curso=rutas_en_curso,
         guardado=[],
-        completado=[]
+        completado=rutas_completadas
     )
 
 @router.get("/rutas/{ruta_id}", response_model=schemas.RutaDetalleResponse)
@@ -90,17 +112,20 @@ async def obtener_detalle_ruta(
             modulo_descripcion=lec_contenido.get("modulo_descripcion"),
             tipo=lec_contenido.get("tipo", "lesson")
         ))
+    lecciones_completadas_count = len(lecciones_completadas_ids)
+    progreso_porcentaje = int((lecciones_completadas_count / lecciones_totales) * 100) if lecciones_totales > 0 else 0
+
     return schemas.RutaDetalleResponse(
         id=ruta.id,
         usuario_id=ruta.usuario_id,
         tema=ruta.tema,
         titulo=ruta.tema,
         nivel_objetivo=ruta.nivel_objetivo,
-        estado=ruta.estado or "en_curso",
+        estado="completado" if (lecciones_totales > 0 and lecciones_completadas_count == lecciones_totales) else (ruta.estado or "en_curso"),
         generada_en=ruta.generada_en,
-        lecciones=ruta.lecciones,
-        progreso_porcentaje=0,
-        lecciones_completadas=0,
+        lecciones=lecciones_ordenadas,
+        progreso_porcentaje=progreso_porcentaje,
+        lecciones_completadas=lecciones_completadas_count,
         lecciones_totales=lecciones_totales,
         objetivo=f"Dominar {ruta.tema}",
         nivel=ruta.nivel_objetivo,
@@ -121,7 +146,7 @@ async def obtener_leccion(
     db: AsyncSession = Depends(get_db),
     current_user: Usuario = Depends(get_current_user)
 ):
-    return await services.obtener_leccion_por_id(db, leccion_id)
+    return await services.obtener_leccion_de_usuario(db, leccion_id, current_user.id)
 
 @router.post("/lecciones/{leccion_id}/generar_contenido", response_model=schemas.LeccionResponse)
 async def generar_contenido_leccion_endpoint(
@@ -129,14 +154,15 @@ async def generar_contenido_leccion_endpoint(
     db: AsyncSession = Depends(get_db),
     current_user: Usuario = Depends(get_current_user)
 ):
-    return await services.generar_contenido_leccion(db, leccion_id)
+    return await services.generar_contenido_leccion(db, leccion_id, current_user.id)
 
-@router.get("/tutor/conversaciones", response_model=List[schemas.ConversacionTutorResponse])
-async def obtener_conversaciones_tutor(
+@router.post("/lecciones/{leccion_id}/examen", response_model=schemas.ExamenLeccionResponse)
+async def obtener_o_generar_examen_endpoint(
+    leccion_id: UUID,
     db: AsyncSession = Depends(get_db),
     current_user: Usuario = Depends(get_current_user)
 ):
-    return await services.obtener_conversaciones_usuario(db, current_user.id)
+    return await services.obtener_o_generar_examen_leccion(db, leccion_id, current_user.id)
 
 @router.post("/lecciones/{leccion_id}/tutor", response_model=schemas.MensajeTutorResponse)
 async def chatear_con_tutor(
@@ -145,8 +171,14 @@ async def chatear_con_tutor(
     db: AsyncSession = Depends(get_db),
     current_user: Usuario = Depends(get_current_user)
 ):
-    # Nota: Aquí podríamos validar que la lección pertenece a una ruta del usuario
-    return await services.enviar_mensaje_tutor(db, leccion_id, mensaje.text)
+    return await services.enviar_mensaje_tutor(db, leccion_id, mensaje.text, current_user.id)
+
+@router.get("/tutor/conversaciones", response_model=List[schemas.ConversacionTutorResumen])
+async def obtener_conversaciones_tutor(
+    db: AsyncSession = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user)
+):
+    return await services.listar_conversaciones_usuario(db, current_user.id)
 
 @router.get("/lecciones/{leccion_id}/mensajes", response_model=List[schemas.MensajeTutorResponse])
 async def obtener_historial_chat(
@@ -154,16 +186,16 @@ async def obtener_historial_chat(
     db: AsyncSession = Depends(get_db),
     current_user: Usuario = Depends(get_current_user)
 ):
-    return await services.obtener_historial_chat(db, leccion_id)
+    return await services.obtener_historial_chat(db, leccion_id, current_user.id)
 
 @router.delete("/lecciones/{leccion_id}/mensajes")
-async def eliminar_mensajes_leccion(
+async def eliminar_historial_chat(
     leccion_id: UUID,
     db: AsyncSession = Depends(get_db),
     current_user: Usuario = Depends(get_current_user)
 ):
     await services.eliminar_historial_chat(db, leccion_id, current_user.id)
-    return {"message": "Historial de conversación eliminado"}
+    return {"message": "Historial de conversación eliminado exitosamente"}
 
 @router.delete("/rutas/{ruta_id}")
 async def eliminar_ruta(

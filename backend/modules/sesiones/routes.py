@@ -21,8 +21,18 @@ router = APIRouter(prefix="/sesiones", tags=["Sesiones Multijugador / Estudio Co
 
 class ConnectionManager:
     def __init__(self):
-        # Map: room_identifier -> set of (WebSocket, user_id, user_name)
+        # Map: room_identifier -> list of {"ws", "user_id", "user_name"}
         self.active_rooms: Dict[str, List[Dict]] = {}
+        # Map: room_identifier -> contenido actual de la pizarra colaborativa
+        self.room_notes: Dict[str, str] = {}
+        # Map: room_identifier -> lista de preguntas IA generadas para el reto de la sala
+        self.room_challenges: Dict[str, List[dict]] = {}
+
+    def _unique_users(self, room_id: str) -> List[Dict[str, str]]:
+        seen = {}
+        for conn in self.active_rooms.get(room_id, []):
+            seen[conn["user_id"]] = conn["user_name"]
+        return [{"id": uid, "nombre": uname} for uid, uname in seen.items()]
 
     async def connect(self, websocket: WebSocket, room_id: str, user_id: str, user_name: str):
         await websocket.accept()
@@ -35,16 +45,37 @@ class ConnectionManager:
             "user_name": user_name
         })
 
+        # Enviar estado actual de la pizarra colaborativa si ya tiene apuntes
+        if room_id in self.room_notes:
+            try:
+                await websocket.send_text(json.dumps({
+                    "type": "pizarra_actualizada",
+                    "contenido": self.room_notes[room_id],
+                    "emisor_id": "",
+                    "emisor_nombre": "Sistema"
+                }))
+            except Exception:
+                pass
+
+        # Enviar reto IA activo de la sala si ya se generó
+        if room_id in self.room_challenges:
+            try:
+                await websocket.send_text(json.dumps({
+                    "type": "retos_generados",
+                    "preguntas": self.room_challenges[room_id],
+                    "generado_por": "Sistema"
+                }))
+            except Exception:
+                pass
+
+        usuarios_unicos = self._unique_users(room_id)
         # Notificar a la sala que un usuario se ha conectado
         await self.broadcast(room_id, {
             "type": "usuario_conectado",
             "user_id": user_id,
             "user_name": user_name,
-            "conectados_count": len(self.active_rooms[room_id]),
-            "usuarios": [
-                {"id": conn["user_id"], "nombre": conn["user_name"]} 
-                for conn in self.active_rooms[room_id]
-            ]
+            "conectados_count": len(usuarios_unicos),
+            "usuarios": usuarios_unicos
         })
 
     def disconnect(self, websocket: WebSocket, room_id: str) -> Dict:
@@ -98,6 +129,15 @@ async def listar_salas_activas(
 ):
     """Lista las salas de estudio abiertas y activas en la comunidad."""
     return await services.listar_salas_publicas(db)
+
+
+@router.get("/mis-sesiones", response_model=List[schemas.SesionListItem])
+async def listar_mis_sesiones(
+    user: usuarios_models.Usuario = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Lista las sesiones de estudio en las que el usuario ha participado o creado."""
+    return await services.listar_mis_sesiones(db, user.id)
 
 
 @router.post("/crear", response_model=schemas.SesionDetalleResponse)
@@ -158,6 +198,44 @@ async def salir_de_sesion(
     """Marca la desconexión del usuario en la sala."""
     await services.salir_de_sala(db, sesion_id, user.id)
     return {"status": "ok", "message": "Has salido de la sesión"}
+
+
+@router.post("/{sesion_id}/finalizar")
+async def finalizar_sesion(
+    sesion_id: UUID,
+    user: usuarios_models.Usuario = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Cierra y finaliza una sala activa (solo el creador)."""
+    await services.finalizar_sala(db, sesion_id, user.id)
+    room_key = str(sesion_id)
+    manager.room_notes.pop(room_key, None)
+    manager.room_challenges.pop(room_key, None)
+    await manager.broadcast(room_key, {
+        "type": "sala_finalizada",
+        "message": "El creador ha finalizado esta sala de estudio."
+    })
+    return {"status": "ok", "message": "Sala finalizada exitosamente"}
+
+
+@router.post("/{sesion_id}/generar-reto", response_model=schemas.RetoColaborativoResponse)
+async def generar_reto_colaborativo(
+    sesion_id: UUID,
+    user: usuarios_models.Usuario = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Genera preguntas colaborativas con IA sobre el tema real de la sala y las sincroniza por WS."""
+    reto = await services.generar_reto_ia_sala(db, sesion_id)
+    room_key = str(sesion_id)
+    preguntas_dict = [p.model_dump() for p in reto.preguntas]
+    manager.room_challenges[room_key] = preguntas_dict
+
+    await manager.broadcast(room_key, {
+        "type": "retos_generados",
+        "preguntas": preguntas_dict,
+        "generado_por": user.nombre,
+    })
+    return reto
 
 
 # ── Endpoint WebSocket en Tiempo Real ───────────────────────────────────────
@@ -242,6 +320,17 @@ async def websocket_sala(
                     "escribiendo": bool(data.get("escribiendo", True))
                 })
 
+            # D. Sincronización en tiempo real de la pizarra de apuntes grupales
+            elif msg_type == "pizarra_sync":
+                contenido = str(data.get("contenido", ""))
+                manager.room_notes[sesion_id] = contenido
+                await manager.broadcast(sesion_id, {
+                    "type": "pizarra_actualizada",
+                    "contenido": contenido,
+                    "emisor_id": str(user_id),
+                    "emisor_nombre": user_name
+                })
+
     except WebSocketDisconnect:
         leaving = manager.disconnect(websocket, sesion_id)
         if leaving:
@@ -251,13 +340,11 @@ async def websocket_sala(
                 except Exception:
                     pass
 
+            usuarios_unicos = manager._unique_users(sesion_id)
             await manager.broadcast(sesion_id, {
                 "type": "usuario_desconectado",
                 "user_id": leaving["user_id"],
                 "user_name": leaving["user_name"],
-                "conectados_count": len(manager.active_rooms.get(sesion_id, [])),
-                "usuarios": [
-                    {"id": conn["user_id"], "nombre": conn["user_name"]} 
-                    for conn in manager.active_rooms.get(sesion_id, [])
-                ]
+                "conectados_count": len(usuarios_unicos),
+                "usuarios": usuarios_unicos
             })

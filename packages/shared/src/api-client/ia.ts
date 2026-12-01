@@ -1,18 +1,7 @@
 import { apiFetch } from './index';
-import { RutasResponse, RutaDetalle, TutorChatRequest, TutorChatResponse, ConversacionTutor } from '../types/api';
+import { RutasResponse, RutaDetalle, TutorChatRequest, TutorChatResponse, TutorConversacionResumen, ExamenLeccionResponse } from '../types/api';
 
 export const iaClient = {
-  getConversacionesTutor: (token: string) =>
-    apiFetch<ConversacionTutor[]>('/ia/tutor/conversaciones', {
-      headers: { Authorization: `Bearer ${token}` }
-    }),
-
-  eliminarHistorialChat: (leccionId: string, token: string) =>
-    apiFetch<{ message: string }>(`/ia/lecciones/${leccionId}/mensajes`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` }
-    }),
-
   getRutas: (token: string) => 
     apiFetch<RutasResponse>('/ia/rutas', {
       headers: { Authorization: `Bearer ${token}` }
@@ -34,9 +23,26 @@ export const iaClient = {
       headers: { Authorization: `Bearer ${token}` }
     }),
 
+  generarExamenLeccion: (leccionId: string, token: string) =>
+    apiFetch<ExamenLeccionResponse>(`/ia/lecciones/${leccionId}/examen`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    }),
+
+
+  getConversacionesTutor: (token: string) =>
+    apiFetch<TutorConversacionResumen[]>('/ia/tutor/conversaciones', {
+      headers: { Authorization: `Bearer ${token}` }
+    }),
 
   getHistorialChat: (leccionId: string, token: string) =>
     apiFetch<TutorChatResponse[]>(`/ia/lecciones/${leccionId}/mensajes`, {
+      headers: { Authorization: `Bearer ${token}` }
+    }),
+
+  eliminarHistorialChat: (leccionId: string, token: string) =>
+    apiFetch<{ message: string }>(`/ia/lecciones/${leccionId}/mensajes`, {
+      method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` }
     }),
 

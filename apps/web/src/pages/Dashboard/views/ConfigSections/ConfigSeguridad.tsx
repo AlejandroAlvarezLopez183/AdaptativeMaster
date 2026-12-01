@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { auth } from '@adaptativemaster/shared';
 
 interface ConfigSeguridadProps {
   onBack: () => void;
@@ -14,23 +15,40 @@ export function ConfigSeguridad({ onBack }: ConfigSeguridadProps) {
   const [success, setSuccess] = useState(false);
 
   const handleSave = async () => {
-    if (newPassword !== confirmPassword) {
-      setError("Las contraseñas nuevas no coinciden");
-      return;
-    }
-    setLoading(true);
     setError('');
     setSuccess(false);
 
+    if (!currentPassword.trim()) {
+      setError("Ingresa tu contraseña actual.");
+      return;
+    }
+    if (newPassword.length < 6) {
+      setError("La nueva contraseña debe tener al menos 6 caracteres.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError("Las contraseñas nuevas no coinciden.");
+      return;
+    }
+
+    setLoading(true);
+
     try {
-      await new Promise(resolve => setTimeout(resolve, 800));
+      const token = localStorage.getItem('token');
+      if (!token) throw new Error("No autenticado");
+
+      await auth.cambiarPassword(
+        { current_password: currentPassword, new_password: newPassword },
+        token
+      );
+
       setSuccess(true);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setTimeout(() => setSuccess(false), 3000);
+      setTimeout(() => setSuccess(false), 3500);
     } catch (err: any) {
-      setError('Error al actualizar la contraseña');
+      setError(err.message || 'Error al actualizar la contraseña');
     } finally {
       setLoading(false);
     }

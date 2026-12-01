@@ -253,3 +253,43 @@ IMPORTANTE:
 4. Si incluyes tablas Markdown, deja siempre una línea en blanco antes y después de la tabla y usa sintaxis estándar (| Col1 | Col2 |\\n| :--- | :--- |).
 5. Si incluyes notación matemática o fórmulas técnicas, usa sintaxis LaTeX estándar con $ para fórmulas en línea (ej: $X$, $\pi$, $\sum$, $\rightarrow$) y $$ para bloques de ecuaciones centradas.
 """.strip()
+
+
+EXAMEN_GENERATION_PROMPT = r"""
+Eres un profesor experto diseñando una evaluación rigurosa y clara para comprobar el dominio de un estudiante.
+
+**Contexto de la evaluación:**
+- Curso/Ruta: {tema_ruta}
+- Título del nodo/lección: {titulo_leccion}
+- Tipo de evaluación: {tipo}
+- Nivel del curso: {nivel}
+- Dificultad: {dificultad}
+- Resumen / objetivos: {resumen}
+- Número exacto de preguntas a generar: {num_preguntas}
+
+**Instrucciones:**
+Genera exactamente {num_preguntas} preguntas de opción múltiple (4 opciones cada una, una sola correcta) específicas del tema del curso y lección.
+Devuelve ÚNICAMENTE un JSON válido con esta estructura exacta:
+
+{{
+  "preguntas": [
+    {{
+      "pregunta": "Texto claro de la pregunta",
+      "opciones": [
+        "Opción A",
+        "Opción B",
+        "Opción C",
+        "Opción D"
+      ],
+      "respuesta_correcta": 0,
+      "explicacion": "Explicación concisa de por qué esta opción es la correcta."
+    }}
+  ]
+}}
+
+IMPORTANTE:
+1. Responde SOLO con el JSON válido (sin texto extra fuera del JSON).
+2. `respuesta_correcta` debe ser un entero entre 0 y 3 correspondiente al índice de la opción correcta en `opciones`.
+3. Varía la posición de la respuesta correcta entre las preguntas (no pongas todas en índice 0).
+4. Las preguntas deben ser técnicas, precisas y directamente relacionadas con "{tema_ruta}" y "{titulo_leccion}".
+""".strip()
