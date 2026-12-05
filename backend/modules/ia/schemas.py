@@ -104,3 +104,48 @@ class ExamenLeccionResponse(BaseModel):
     titulo: str
     tipo: str = "quiz"
     preguntas: List[PreguntaExamen]
+
+
+class MinijuegoLeccionResponse(BaseModel):
+    leccion_id: UUID
+    titulo: str
+    tipo_minijuego: str
+    datos_minijuego: Dict[str, Any]
+
+
+class ExpandirRutaRequest(BaseModel):
+    enfoque: Optional[str] = Field(default=None, max_length=255)
+
+
+class ExpandirRutaResponse(BaseModel):
+    modulo_numero: int
+    modulo_titulo: str
+    lecciones_agregadas: int
+    lecciones: List[LeccionResponse]
+
+
+class LeccionPreviewItem(BaseModel):
+    orden: int
+    modulo_numero: int = 1
+    modulo_titulo: str = "Módulo 1"
+    modulo_descripcion: str = ""
+    titulo: str
+    dificultad: str = "Intermedio"
+    resumen: str = ""
+    objetivos: List[str] = []
+    tipo: str = "lesson"
+    tipo_minijuego: Optional[str] = None
+
+
+class RutaPreviewResponse(BaseModel):
+    tema: str
+    titulo: str
+    descripcion: str = ""
+    nivel_objetivo: str
+    lecciones: List[LeccionPreviewItem]
+
+
+class RutaConfirmarCreate(BaseModel):
+    tema: str
+    nivel_objetivo: str
+    lecciones: List[LeccionPreviewItem] = Field(..., min_length=1)

@@ -1,11 +1,20 @@
-import React, { useState } from "react";
-import { progresoClient } from '@adaptativemaster/shared';
+import React, { useEffect, useState } from "react";
+import { iaClient, progresoClient } from '@adaptativemaster/shared';
 import { EmparejadorGame } from "./Minijuegos/EmparejadorGame";
 import { VerdaderoFalsoGame } from "./Minijuegos/VerdaderoFalsoGame";
 import { RellenarGame } from "./Minijuegos/RellenarGame";
 import { OrdenarGame } from "./Minijuegos/OrdenarGame";
 
 type TipoMinijuego = "EMPAREJAR" | "VERDADERO_FALSO" | "RELLENAR" | "ORDENAR";
+
+function hasValidDatos(tipo: TipoMinijuego, data: any): boolean {
+  if (!data || typeof data !== "object") return false;
+  if (tipo === "EMPAREJAR") return Array.isArray(data.pares) && data.pares.length >= 2;
+  if (tipo === "VERDADERO_FALSO") return Array.isArray(data.preguntas) && data.preguntas.length >= 2;
+  if (tipo === "RELLENAR") return Array.isArray(data.ejercicios) && data.ejercicios.length >= 2;
+  if (tipo === "ORDENAR") return Array.isArray(data.fragmentos) && data.fragmentos.length >= 3;
+  return false;
+}
 
 interface MinijuegoViewProps {
   leccionId: string | null;
@@ -58,18 +67,109 @@ const DEMO_DATA: Record<TipoMinijuego, any> = {
 };
 
 export function MinijuegoView({ leccionId, onBack, onComplete, tipoMinijuego, datosMinijuego, titulo }: MinijuegoViewProps) {
+  const initialTipo: TipoMinijuego = tipoMinijuego || "EMPAREJAR";
+  const initialValid = hasValidDatos(initialTipo, datosMinijuego);
+
+  const [tipo, setTipo] = useState<TipoMinijuego>(initialTipo);
+  const [datos, setDatos] = useState<any>(initialValid ? datosMinijuego : null);
+  const [tituloActivo, setTituloActivo] = useState<string>(titulo || TIPO_META[initialTipo].nombre);
+  const [loadingDatos, setLoadingDatos] = useState<boolean>(!initialValid && Boolean(leccionId));
+  const [errorDatos, setErrorDatos] = useState<string>("");
+
   const [gameStarted, setGameStarted] = useState(false);
   const [finalScore, setFinalScore] = useState<number | null>(null);
   const [victory, setVictory] = useState(false);
 
-  const tipo: TipoMinijuego = tipoMinijuego || "EMPAREJAR";
-  const datos = datosMinijuego || DEMO_DATA[tipo];
-  const meta = TIPO_META[tipo];
+  const cargarMinijuegoIA = async () => {
+    if (!leccionId) {
+      setDatos(DEMO_DATA[initialTipo]);
+      setLoadingDatos(false);
+      return;
+    }
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setErrorDatos("No hay sesión activa.");
+      setLoadingDatos(false);
+      return;
+    }
+    setLoadingDatos(true);
+    setErrorDatos("");
+    try {
+      const res = await iaClient.generarMinijuegoLeccion(leccionId, token);
+      const tipoRes = (res.tipo_minijuego as TipoMinijuego) || initialTipo;
+      setTipo(TIPO_META[tipoRes] ? tipoRes : initialTipo);
+      setDatos(res.datos_minijuego);
+      if (res.titulo) setTituloActivo(res.titulo);
+    } catch (err: any) {
+      setErrorDatos(err.message || "No se pudo generar la práctica interactiva. Intenta de nuevo.");
+    } finally {
+      setLoadingDatos(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!initialValid && leccionId) {
+      cargarMinijuegoIA();
+    } else if (!initialValid && !leccionId) {
+      setDatos(DEMO_DATA[initialTipo]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leccionId]);
+
+  const meta = TIPO_META[tipo] || TIPO_META.EMPAREJAR;
 
   const handleComplete = (score: number) => {
     setFinalScore(score);
     setVictory(score > 0);
   };
+
+  if (loadingDatos) {
+    return (
+      <div className="animate-fade-in" style={{
+        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+        height: "100%", padding: "80px 20px", textAlign: "center", fontFamily: "'Open Sans', system-ui, sans-serif"
+      }}>
+        <div style={{
+          width: 40, height: 40, border: "3px solid #E2E8F0", borderTopColor: "#2563EB",
+          borderRadius: "50%", animation: "spin 0.8s linear infinite", marginBottom: 16
+        }} />
+        <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
+        <p style={{ margin: "0 0 6px", fontSize: 16, fontWeight: 700, color: "#0F172A" }}>
+          Preparando tu práctica interactiva con IA...
+        </p>
+        <p style={{ margin: 0, fontSize: 13.5, color: "#64748B" }}>
+          Generando ejercicios específicos para <strong>{tituloActivo}</strong>.
+        </p>
+      </div>
+    );
+  }
+
+  if (errorDatos || !datos) {
+    return (
+      <div className="animate-fade-in" style={{
+        maxWidth: 480, margin: "60px auto", background: "#FFFFFF", border: "1px solid #E2E8F0",
+        borderRadius: 16, padding: "36px 28px", textAlign: "center", fontFamily: "'Open Sans', system-ui, sans-serif"
+      }}>
+        <p style={{ color: "#DC2626", fontSize: 15, fontWeight: 600, margin: "0 0 16px" }}>
+          {errorDatos || "No se pudieron cargar los ejercicios del minijuego."}
+        </p>
+        <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
+          <button onClick={onBack} style={{
+            background: "#FFFFFF", color: "#475569", border: "1px solid #CBD5E1",
+            padding: "9px 18px", borderRadius: 8, fontSize: 13.5, fontWeight: 600, cursor: "pointer"
+          }}>
+            Volver a la ruta
+          </button>
+          <button onClick={cargarMinijuegoIA} style={{
+            background: "#2563EB", color: "#FFFFFF", border: "none",
+            padding: "9px 18px", borderRadius: 8, fontSize: 13.5, fontWeight: 600, cursor: "pointer"
+          }}>
+            Reintentar
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   // Pantalla de victoria/derrota
   if (finalScore !== null) {
@@ -205,7 +305,7 @@ export function MinijuegoView({ leccionId, onBack, onComplete, tipoMinijuego, da
           </span>
 
           <h1 style={{ fontSize: 24, color: "#0F172A", margin: "0 0 10px", fontWeight: 700 }}>
-            {titulo || meta.nombre}
+            {tituloActivo || meta.nombre}
           </h1>
           <p style={{ color: "#64748B", fontSize: 14, margin: "0 0 28px", lineHeight: 1.5 }}>
             {meta.descripcion}
@@ -249,7 +349,7 @@ export function MinijuegoView({ leccionId, onBack, onComplete, tipoMinijuego, da
         <div>
           <div style={{ fontSize: 11, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.04em", fontWeight: 600 }}>Práctica interactiva</div>
           <div style={{ fontSize: 18, color: "#0F172A", fontWeight: 700 }}>
-            {titulo || meta.nombre}
+            {tituloActivo || meta.nombre}
           </div>
         </div>
       </div>

@@ -16,24 +16,54 @@ export function RutaDetalleView({ setActive, rutaId, onSelectLeccion }: RutaDeta
   const [eliminando, setEliminando] = useState(false);
   const [errorEliminando, setErrorEliminando] = useState<string | null>(null);
 
-  useEffect(() => {
-    const fetchDetalle = async () => {
-      const token = localStorage.getItem("token");
-      if (token && rutaId) {
-        try {
-          const data = await iaClient.getRutaDetalle(rutaId, token);
-          setRuta(data);
-        } catch (error) {
-          console.error("Error al obtener detalle de la ruta", error);
-        } finally {
-          setLoading(false);
-        }
-      } else {
+  // Estados para expandir la ruta (+ nuevo módulo con IA)
+  const [mostrarModalExpandir, setMostrarModalExpandir] = useState(false);
+  const [enfoqueExpandir, setEnfoqueExpandir] = useState("");
+  const [expandiendo, setExpandiendo] = useState(false);
+  const [errorExpandiendo, setErrorExpandiendo] = useState<string | null>(null);
+  const [mensajeExpansion, setMensajeExpansion] = useState<string | null>(null);
+
+  const cargarDetalle = async () => {
+    const token = localStorage.getItem("token");
+    if (token && rutaId) {
+      try {
+        const data = await iaClient.getRutaDetalle(rutaId, token);
+        setRuta(data);
+      } catch (error) {
+        console.error("Error al obtener detalle de la ruta", error);
+      } finally {
         setLoading(false);
       }
-    };
-    fetchDetalle();
+    } else {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    cargarDetalle();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rutaId]);
+
+  const handleExpandirRuta = async () => {
+    if (!rutaId || expandiendo) return;
+    const token = localStorage.getItem("token");
+    if (!token) return;
+
+    setExpandiendo(true);
+    setErrorExpandiendo(null);
+    try {
+      const res = await iaClient.expandirRuta(rutaId, enfoqueExpandir, token);
+      await cargarDetalle();
+      setMostrarModalExpandir(false);
+      setEnfoqueExpandir("");
+      setMensajeExpansion(`Se agregó "${res.modulo_titulo}" (+${res.lecciones_agregadas} actividades).`);
+      setTimeout(() => setMensajeExpansion(null), 5000);
+    } catch (err: any) {
+      setErrorExpandiendo(err?.message || "No se pudo generar el nuevo módulo. Inténtalo de nuevo.");
+    } finally {
+      setExpandiendo(false);
+    }
+  };
 
   const handleEliminarRuta = async () => {
     if (!ruta || !rutaId) return;
@@ -252,7 +282,14 @@ export function RutaDetalleView({ setActive, rutaId, onSelectLeccion }: RutaDeta
                   </span>
                   {tema.modulo_titulo && (
                     <span style={{ fontSize: 11, color: '#64748B', display: 'block', marginTop: 2 }}>
-                      {tema.modulo_titulo} {tema.tipo === 'minijuego' ? '• 🎮 Minijuego' : tema.tipo === 'boss' ? '• 🏆 Examen Final' : ''}
+                      {tema.modulo_titulo}{" "}
+                      {tema.tipo === 'minijuego'
+                        ? '• 🎮 Minijuego'
+                        : tema.tipo === 'quiz'
+                        ? '• 📝 Quiz del módulo'
+                        : tema.tipo === 'boss'
+                        ? '• 🏆 Examen Final'
+                        : ''}
                     </span>
                   )}
                 </div>
@@ -268,35 +305,180 @@ export function RutaDetalleView({ setActive, rutaId, onSelectLeccion }: RutaDeta
         </div>
       </div>
 
-      {/* CTA Button */}
-      <button
-        style={{
-          background: '#0F172A',
-          color: '#FFFFFF',
-          border: 'none',
-          borderRadius: 8,
-          padding: '13px 0',
-          fontSize: 15,
-          fontWeight: 600,
-          cursor: 'pointer',
-          width: '100%',
-          transition: 'all 0.15s ease',
-          boxShadow: '0 1px 2px rgba(15, 23, 42, 0.08)'
-        }}
-        onClick={() => {
-          const actual = ruta.temario?.find(t => t.estado === 'actual');
-          if (actual && onSelectLeccion) {
-            onSelectLeccion(actual.id);
-            if (setActive) setActive('leccion_duolingo');
-          } else {
-            if (setActive) setActive('leccion_duolingo');
-          }
-        }}
-        onMouseEnter={e => (e.currentTarget.style.background = '#1E293B')}
-        onMouseLeave={e => (e.currentTarget.style.background = '#0F172A')}
-      >
-        Continuar con la lección actual
-      </button>
+      {mensajeExpansion && (
+        <div style={{
+          background: '#ECFDF5',
+          border: '1px solid #A7F3D0',
+          color: '#065F46',
+          padding: '12px 16px',
+          borderRadius: 10,
+          marginBottom: 16,
+          fontSize: 13.5,
+          fontWeight: 600
+        }}>
+          ✨ {mensajeExpansion}
+        </div>
+      )}
+
+      {/* Acciones principales */}
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+        <button
+          style={{
+            background: '#0F172A',
+            color: '#FFFFFF',
+            border: 'none',
+            borderRadius: 8,
+            padding: '13px 20px',
+            fontSize: 15,
+            fontWeight: 600,
+            cursor: 'pointer',
+            flex: 1,
+            minWidth: 220,
+            transition: 'all 0.15s ease',
+            boxShadow: '0 1px 2px rgba(15, 23, 42, 0.08)'
+          }}
+          onClick={() => {
+            const actual = ruta.temario?.find(t => t.estado === 'actual');
+            if (actual && onSelectLeccion) {
+              onSelectLeccion(actual.id);
+              if (setActive) setActive('leccion_duolingo');
+            } else {
+              if (setActive) setActive('leccion_duolingo');
+            }
+          }}
+          onMouseEnter={e => (e.currentTarget.style.background = '#1E293B')}
+          onMouseLeave={e => (e.currentTarget.style.background = '#0F172A')}
+        >
+          Continuar con la lección actual
+        </button>
+
+        <button
+          style={{
+            background: '#EFF6FF',
+            color: '#1D4ED8',
+            border: '1px solid #BFDBFE',
+            borderRadius: 8,
+            padding: '13px 20px',
+            fontSize: 14,
+            fontWeight: 600,
+            cursor: 'pointer',
+            transition: 'all 0.15s ease',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6
+          }}
+          onClick={() => { setErrorExpandiendo(null); setMostrarModalExpandir(true); }}
+          onMouseEnter={e => { e.currentTarget.style.background = '#DBEAFE'; }}
+          onMouseLeave={e => { e.currentTarget.style.background = '#EFF6FF'; }}
+        >
+          <span>+</span> Profundizar / Agregar módulo
+        </button>
+      </div>
+
+      {/* Modal Expandir Ruta con IA */}
+      {mostrarModalExpandir && (
+        <div
+          onClick={() => !expandiendo && setMostrarModalExpandir(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.6)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 9999,
+            padding: 16
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: '#FFFFFF',
+              borderRadius: 16,
+              maxWidth: 480,
+              width: '100%',
+              padding: '28px 24px',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+              border: '1px solid #E2E8F0'
+            }}
+          >
+            <h3 style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 700, color: '#0F172A' }}>
+              Agregar nuevo módulo con IA
+            </h3>
+            <p style={{ margin: '0 0 18px', fontSize: 13.5, color: '#64748B', lineHeight: 1.5 }}>
+              La IA analizará tu temario actual de <strong>{ruta.titulo}</strong> y añadirá un nuevo módulo de 4–5 actividades sin repetir temas.
+            </p>
+
+            <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: '#334155', marginBottom: 6 }}>
+              Subtema o enfoque específico (opcional)
+            </label>
+            <input
+              type="text"
+              placeholder="Ej. Seguridad y autenticación, Despliegue en producción..."
+              value={enfoqueExpandir}
+              onChange={(e) => setEnfoqueExpandir(e.target.value)}
+              disabled={expandiendo}
+              style={{
+                width: '100%',
+                padding: '10px 14px',
+                borderRadius: 8,
+                border: '1px solid #CBD5E1',
+                fontSize: 14,
+                color: '#0F172A',
+                outline: 'none',
+                boxSizing: 'border-box',
+                marginBottom: 8
+              }}
+            />
+            <p style={{ margin: '0 0 16px', fontSize: 12, color: '#94A3B8' }}>
+              Si lo dejas vacío, la IA diseñará automáticamente el siguiente nivel lógico.
+            </p>
+
+            {errorExpandiendo && (
+              <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#DC2626', padding: 10, borderRadius: 8, fontSize: 13, marginBottom: 14 }}>
+                {errorExpandiendo}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button
+                onClick={() => setMostrarModalExpandir(false)}
+                disabled={expandiendo}
+                style={{
+                  background: '#FFFFFF',
+                  border: '1px solid #CBD5E1',
+                  color: '#475569',
+                  borderRadius: 8,
+                  padding: '9px 16px',
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                  cursor: expandiendo ? 'not-allowed' : 'pointer'
+                }}
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleExpandirRuta}
+                disabled={expandiendo}
+                style={{
+                  background: expandiendo ? '#94A3B8' : '#2563EB',
+                  border: 'none',
+                  color: '#FFFFFF',
+                  borderRadius: 8,
+                  padding: '9px 18px',
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                  cursor: expandiendo ? 'wait' : 'pointer'
+                }}
+              >
+                {expandiendo ? 'Generando módulo...' : '✨ Generar módulo'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal Confirmación de Eliminación */}
       {mostrarModalEliminar && (

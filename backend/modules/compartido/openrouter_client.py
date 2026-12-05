@@ -1,65 +1,34 @@
 """
-Cliente de OpenRouter con sistema de fallback automático entre modelos gratuitos.
+Cliente de OpenRouter exclusivo para modelos gratuitos (100% Free).
 
-Si un modelo está caído o con rate limit, automáticamente prueba el siguiente
-de la lista hasta encontrar uno que responda exitosamente.
+Utiliza el router oficial `openrouter/free` (y fallback nativo `models` de OpenRouter
+si se configura un modelo `:free` preferido en `.env`) sin mantener listas manuales,
+excluyendo procesos de pensamiento internos y reintentando automáticamente cuando
+se requiere salida JSON válida.
 
 Documentación: https://openrouter.ai/docs
 """
 
-import httpx
+import asyncio
 import json
 import logging
+import re
 from typing import Any
+
+import httpx
 
 from modules.compartido.config import settings
 
 logger = logging.getLogger(__name__)
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+FREE_ROUTER_ID = "openrouter/free"
 
-# ─── Lista de modelos gratuitos con fallback ────────────────────────────────────
-# Ordenados de mayor a menor preferencia para tareas de texto/razonamiento.
-# Los IDs con `:free` son el sufijo estándar de OpenRouter para modelos gratuitos.
-# Fuente: https://openrouter.ai/models?q=free
-
-FREE_MODELS_TUTOR = [
-    # Prioridad alta: modelos potentes de conversación pura (sin auto-pensamiento forzado)
-    "google/gemma-4-31b-it:free",
-    "google/gemma-4-26b-a4b-it:free",
-    "liquid/lfm-2.5-2.6b:free",
-    "z-ai/glm-5.2:free",
-    "inclusionai/ling-3.0-flash-sante:free",
-    "inclusionai/ling-3.0-flash-vl:free",
-    "thinkingmachines/inkling:free",
-    "nex-agi/nex-n2.5-pro:free",
-    # Prioridad baja: modelos "tercos" que insisten en imprimir su "thinking process"
-    "nvidia/nemotron-3-ultra-550b-a55b:free",
-    "nvidia/nemotron-3-super-120b-a12b:free",
-    "openrouter/free",
-]
-
-FREE_MODELS_RUTA = [
-    # Prioridad ALTA para JSON: modelos directos que NO "piensan en voz alta"
-    "google/gemma-4-26b-a4b-it:free",          # Rápido, directo, bueno con JSON
-    "nex-agi/nex-n2.5-pro:free",               # Bueno con formatos estructurados
-    "nex-agi/nex-n2.5-mini:free",
-    "z-ai/glm-5.2:free",
-    "inclusionai/ling-3.0-flash-sante:free",
-    "liquid/lfm-2.5-2.6b:free",
-    "google/gemma-4-31b-it:free",
-    # Prioridad BAJA: modelos de razonamiento (suelen saturarse pensando antes de dar el JSON)
-    "nvidia/nemotron-3.5-lightning:free",
-    "nvidia/nemotron-3-super-120b-a12b:free",
-    "nvidia/nemotron-3-ultra-550b-a55b:free",
-    "openrouter/free",
-]
-
-# Errores HTTP que indican que el modelo no está disponible (intentar el siguiente)
-RETRIABLE_STATUS_CODES = {429, 503, 502, 500, 529}
+# Códigos HTTP reintentables (rate limit o saturación temporal de un proveedor gratuito)
+RETRIABLE_STATUS_CODES = {408, 429, 500, 502, 503, 504, 529}
 
 
-def _get_headers() -> dict:
+def _get_headers() -> dict[str, str]:
     """Cabeceras requeridas por OpenRouter."""
     return {
         "Authorization": f"Bearer {settings.ai_api_key}",
@@ -69,88 +38,210 @@ def _get_headers() -> dict:
     }
 
 
-async def _call_single_model(
+def _resolve_free_models(model_key: str) -> list[str]:
+    """
+    Resuelve los modelos a usar garantizando que SIEMPRE sean 100% gratuitos.
+    - Si en `.env` está `openrouter/free` (por defecto), devuelve `["openrouter/free"]`.
+    - Si en `.env` hay un modelo específico terminado en `:free`, devuelve
+      `[preferido, "openrouter/free"]` para que OpenRouter haga fallback nativo en 1 sola llamada.
+    - Si por error alguien configura un modelo de pago (sin `:free`), lo bloquea y usa `openrouter/free`.
+    """
+    configured = (
+        settings.openrouter_model_tutor
+        if model_key == "tutor"
+        else settings.openrouter_model_ruta
+    )
+    configured = (configured or "").strip()
+
+    if not configured or configured == FREE_ROUTER_ID:
+        return [FREE_ROUTER_ID]
+
+    if configured.endswith(":free"):
+        return [configured, FREE_ROUTER_ID]
+
+    logger.warning(
+        f"[OpenRouter] El modelo configurado '{configured}' no es gratuito (falta ':free'). "
+        f"Forzando '{FREE_ROUTER_ID}' para evitar cargos."
+    )
+    return [FREE_ROUTER_ID]
+
+
+def _clean_thinking_artifacts(text: str) -> str:
+    """
+    Limpia artefactos de razonamiento interno (<think>...</think> o bloques
+    'Thinking Process:') que algunos modelos gratuitos imprimen en el contenido.
+    """
+    if not text:
+        return ""
+
+    # 1. Eliminar bloques cerrados <think>...</think> o <reasoning>...</reasoning>
+    cleaned = re.sub(r"<(think|reasoning)>.*?</\1>", "", text, flags=re.DOTALL | re.IGNORECASE)
+
+    # 2. Si quedó una etiqueta <think> abierta sin cerrar pero hay un bloque JSON o respuesta clara después
+    if "<think>" in cleaned.lower():
+         cleaned = re.sub(r"<think>.*?(?=\{|```|\n#|\n\*\*)", "", cleaned, flags=re.DOTALL | re.IGNORECASE)
+
+    # 3. Limpiar preámbulos en inglés tipo "Thinking Process:\n1. Analyze...\n\n<respuesta real>"
+    lower = cleaned.lstrip().lower()
+    if lower.startswith("thinking process:") or lower.startswith("here's a thinking process"):
+        # Si hay un JSON o bloque de código más adelante, cortar hasta ahí
+        json_match = re.search(r"(```json|```|\{)", cleaned)
+        if json_match:
+            cleaned = cleaned[json_match.start():]
+        else:
+            partes = [p.strip() for p in cleaned.split("\n\n") if p.strip()]
+            # Descartar párrafos iniciales de análisis numerado/viñetas y conservar la respuesta final
+            no_meta = [
+                p for p in partes[1:]
+                if not re.match(r"^(\d+\.|\*|-)\s*(analyze|understand|determine|draft|review|step)", p, re.IGNORECASE)
+            ]
+            if no_meta:
+                cleaned = "\n\n".join(no_meta)
+
+    return cleaned.strip()
+
+
+def _extract_json(raw: str) -> dict:
+    """
+    Extrae y parsea un objeto JSON desde la respuesta del modelo en 4 etapas.
+    Lanza ValueError si no contiene JSON válido.
+    """
+    cleaned = _clean_thinking_artifacts(raw)
+
+    # Intento 1: JSON puro directo
+    try:
+        parsed = json.loads(cleaned)
+        if isinstance(parsed, dict):
+            return parsed
+    except json.JSONDecodeError:
+        pass
+
+    # Intento 2: Bloques ```json ... ``` (del último al primero)
+    if "```json" in cleaned:
+        for bloque in reversed(cleaned.split("```json")[1:]):
+            try:
+                candidate = bloque.split("```")[0].strip()
+                parsed = json.loads(candidate)
+                if isinstance(parsed, dict):
+                    return parsed
+            except (IndexError, json.JSONDecodeError):
+                pass
+
+    # Intento 3: Bloques genéricos ``` ... ```
+    if "```" in cleaned:
+        for bloque in reversed(cleaned.split("```")[1:]):
+            candidate = bloque.strip()
+            if candidate.startswith("{"):
+                try:
+                    parsed = json.loads(candidate)
+                    if isinstance(parsed, dict):
+                        return parsed
+                except json.JSONDecodeError:
+                    pass
+
+    # Intento 4: Extracción entre la primera '{' y la última '}'
+    start_idx = cleaned.find("{")
+    end_idx = cleaned.rfind("}")
+    if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
+        try:
+            parsed = json.loads(cleaned[start_idx : end_idx + 1])
+            if isinstance(parsed, dict):
+                return parsed
+        except json.JSONDecodeError:
+            pass
+
+    raise ValueError(
+        f"No se pudo extraer un objeto JSON válido (longitud={len(raw)} chars). "
+        f"Inicio: {raw[:300]!r}"
+    )
+
+
+async def _call_openrouter(
     client: httpx.AsyncClient,
-    model: str,
+    models: list[str],
     messages: list[dict],
     temperature: float,
     max_tokens: int,
-    response_format: dict | None,
+    response_format: dict | None = None,
 ) -> str | None:
     """
-    Intenta una sola llamada a un modelo específico.
-
-    Returns:
-        El texto de la respuesta si fue exitosa, None si debe reintentarse con otro modelo.
+    Ejecuta una petición a OpenRouter usando `openrouter/free` (o fallback nativo `models`).
+    Devuelve el contenido limpio o `None` si debe reintentarse.
     """
+    # Los modelos gratuitos de razonamiento consumen parte de `max_tokens` pensando en silencio;
+    # garantizamos un piso de 2048 tokens y esfuerzo de razonamiento bajo para no truncar respuestas.
+    effective_max_tokens = max(max_tokens, 2048)
+
     payload: dict[str, Any] = {
-        "model": model,
         "messages": messages,
         "temperature": temperature,
-        "max_tokens": max_tokens,
+        "max_tokens": effective_max_tokens,
+        # Pedir a OpenRouter que minimice y excluya tokens de razonamiento interno de la salida visible
+        "reasoning": {"effort": "low", "exclude": True},
     }
-    # NOTA: response_format solo es compatible con modelos OpenAI/Azure.
-    # Para los modelos gratuitos de OpenRouter no lo enviamos para evitar el 400.
-    # En su lugar, instruimos al modelo por prompt a devolver JSON.
-    if response_format and model in ("openrouter/free", "openrouter/auto"):
+
+    if len(models) == 1:
+        payload["model"] = models[0]
+    else:
+        payload["model"] = models[0]
+        payload["models"] = models
+
+    if response_format:
         payload["response_format"] = response_format
 
     try:
+        req_timeout = 90.0 if effective_max_tokens > 4000 else 50.0
         response = await client.post(
             f"{OPENROUTER_BASE_URL}/chat/completions",
             headers=_get_headers(),
             json=payload,
-            timeout=45.0,
+            timeout=req_timeout,
         )
 
-        # Si el error indica que el modelo no está disponible → intentar el siguiente
         if response.status_code in RETRIABLE_STATUS_CODES:
             logger.warning(
-                f"[OpenRouter] Modelo '{model}' no disponible (HTTP {response.status_code}). "
-                f"Intentando siguiente..."
+                f"[OpenRouter] HTTP {response.status_code} con {models}. Reintentando..."
             )
             return None
 
-        response.raise_for_status()  # Lanza para errores 4xx/5xx no reintentables
+        # Si algún proveedor gratuito rechaza `response_format` o `reasoning` con 400/404, permitir fallback
+        if response.status_code in (400, 404):
+            logger.warning(
+                f"[OpenRouter] HTTP {response.status_code} ({response.text[:180]}). Reintentando sin restricciones..."
+            )
+            return None
+
+        response.raise_for_status()
 
         data = response.json()
-        result = data["choices"][0]["message"]["content"]
+        if "error" in data and "choices" not in data:
+            logger.warning(f"[OpenRouter] Error en payload: {data['error']}. Reintentando...")
+            return None
 
-        # Algunos modelos con razonamiento interno devuelven content=null
-        # cuando "piensan" en silencio. Saltamos al siguiente modelo.
-        if result is None:
+        used_model = data.get("model", models[0])
+        content = data["choices"][0]["message"].get("content")
+
+        if not content or not str(content).strip():
             logger.warning(
-                f"[OpenRouter] Modelo '{model}' devolvió content=null (razonamiento interno sin texto). "
-                f"Intentando siguiente..."
+                f"[OpenRouter] El modelo gratuito '{used_model}' devolvió contenido vacío. Reintentando..."
             )
             return None
 
-        # --- LIMPIEZA FORZADA DEL THINKING PROCESS ---
-        import re
-        # Quitar bloques explícitos <think>...</think>
-        result = re.sub(r'<think>.*?</think>', '', result, flags=re.DOTALL)
-        
-        # Quitar el patrón típico de "Here's a thinking process... \n\n"
-        if "thinking process:" in result.lower() or "analyze user input:" in result.lower():
-            partes = result.split("\n\n")
-            if len(partes) > 3:
-                pass
-        
-        # --- FIN LIMPIEZA ---
-        
-        logger.info(f"[OpenRouter]  Respuesta exitosa con modelo: '{model}'")
-        return result.strip()
+        cleaned = _clean_thinking_artifacts(str(content))
+        if not cleaned:
+            logger.warning(
+                f"[OpenRouter] Contenido vacío tras limpiar '<think>' de '{used_model}'. Reintentando..."
+            )
+            return None
 
-    except httpx.HTTPStatusError as e:
-        logger.warning(f"[OpenRouter] El modelo '{model}' rechazó la petición (HTTP {e.response.status_code}). Intentando siguiente...")
-        return None
+        logger.info(f"[OpenRouter] Respuesta exitosa usando modelo gratuito: '{used_model}'")
+        return cleaned
 
     except (httpx.TimeoutException, httpx.ConnectError, httpx.RequestError) as e:
-        logger.warning(f"[OpenRouter] Timeout/Error de red con '{model}': {e}. Intentando siguiente...")
+        logger.warning(f"[OpenRouter] Timeout/Red ({e}). Reintentando...")
         return None
-
-    except (KeyError, IndexError, json.JSONDecodeError) as e:
-        logger.warning(f"[OpenRouter] Respuesta inesperada de '{model}': {e}. Intentando siguiente...")
+    except (httpx.HTTPStatusError, KeyError, IndexError, json.JSONDecodeError) as e:
+        logger.warning(f"[OpenRouter] Respuesta inesperada ({e}). Reintentando...")
         return None
 
 
@@ -160,46 +251,34 @@ async def chat_completion(
     temperature: float = 0.7,
     max_tokens: int = 1500,
     response_format: dict | None = None,
+    max_attempts: int = 3,
 ) -> str:
     """
-    Llama a la API de OpenRouter con fallback automático entre modelos gratuitos.
-
-    Itera por la lista de modelos en orden de preferencia. Si un modelo falla
-    (rate limit, caído, timeout), pasa automáticamente al siguiente.
-    El bucle se detiene en el primer modelo que responda exitosamente.
-
-    Args:
-        messages:       Lista de mensajes [{"role": "...", "content": "..."}].
-        model_key:      "tutor" o "ruta" — selecciona la lista de fallback adecuada.
-        temperature:    Temperatura de muestreo.
-        max_tokens:     Máximo de tokens en la respuesta.
-        response_format: Ej: {"type": "json_object"} para forzar JSON.
-
-    Returns:
-        El texto de la respuesta del primer modelo disponible.
-
-    Raises:
-        RuntimeError: Si NINGÚN modelo de la lista pudo responder.
+    Llama a OpenRouter usando exclusivamente modelos gratuitos (`openrouter/free`).
+    Si el proveedor gratuito elegido al azar está saturado o devuelve vacío,
+    reintenta automáticamente hasta `max_attempts` veces.
     """
-    model_list = FREE_MODELS_TUTOR if model_key == "tutor" else FREE_MODELS_RUTA
+    models = _resolve_free_models(model_key)
 
     async with httpx.AsyncClient() as client:
-        for model in model_list:
-            result = await _call_single_model(
+        for attempt in range(1, max_attempts + 1):
+            result = await _call_openrouter(
                 client=client,
-                model=model,
+                models=models,
                 messages=messages,
                 temperature=temperature,
                 max_tokens=max_tokens,
                 response_format=response_format,
             )
             if result is not None:
-                return result  # ← Bucle se detiene aquí con el primer éxito
+                return result
 
-    # Si llegamos aquí, ningún modelo respondió
+            if attempt < max_attempts:
+                await asyncio.sleep(0.8 * attempt)
+
     raise RuntimeError(
-        f"Todos los modelos gratuitos de OpenRouter fallaron para el rol '{model_key}'. "
-        f"Revisa el estado de la API o recarga los modelos disponibles."
+        f"No se obtuvo respuesta de '{FREE_ROUTER_ID}' tras {max_attempts} intentos "
+        f"(rol='{model_key}'). Intenta nuevamente en unos segundos."
     )
 
 
@@ -208,69 +287,44 @@ async def chat_completion_json(
     model_key: str = "ruta",
     temperature: float = 0.3,
     max_tokens: int = 8000,
+    max_attempts: int = 3,
 ) -> dict:
     """
-    Variante de chat_completion que extrae y parsea JSON de la respuesta del modelo.
-    Maneja los casos donde el modelo "piensa en voz alta" antes de dar el JSON,
-    o lo envuelve en bloques de markdown.
-
-    Returns:
-        Un dict con la respuesta del modelo ya parseada desde JSON.
-
-    Raises:
-        ValueError: Si ningún modelo devuelve JSON válido.
+    Solicita y parsea JSON válido usando exclusivamente modelos gratuitos (`openrouter/free`).
+    - Intento 1: envía `response_format={"type": "json_object"}` para priorizar modelos
+      gratuitos con soporte nativo de JSON estructurado.
+    - Intentos siguientes: si falla o el JSON viene truncado, reintenta sin `response_format`
+      (pool completo de `openrouter/free`) y extrae el bloque JSON automáticamente.
     """
-    import re
+    models = _resolve_free_models(model_key)
+    last_error: Exception | None = None
 
-    raw = await chat_completion(
-        messages=messages,
-        model_key=model_key,
-        temperature=temperature,
-        max_tokens=max_tokens,
-        response_format=None,  # No forzamos formato — extraemos el JSON manualmente
-    )
+    async with httpx.AsyncClient() as client:
+        for attempt in range(1, max_attempts + 1):
+            fmt = {"type": "json_object"} if attempt == 1 else None
+            raw = await _call_openrouter(
+                client=client,
+                models=models,
+                messages=messages,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                response_format=fmt,
+            )
 
-    # ── Intento 1: La respuesta completa ya es JSON puro ──────────────────────
-    try:
-        return json.loads(raw.strip())
-    except json.JSONDecodeError:
-        pass
+            if raw is not None:
+                try:
+                    return _extract_json(raw)
+                except ValueError as err:
+                    last_error = err
+                    logger.warning(
+                        f"[OpenRouter] Intento {attempt}/{max_attempts}: el modelo gratuito no devolvió "
+                        f"JSON válido ({err}). Reintentando con otro modelo de '{FREE_ROUTER_ID}'..."
+                    )
 
-    # ── Intento 2: Buscar bloques markdown ```json ... ``` de atrás hacia adelante
-    if "```json" in raw:
-        bloques = raw.split("```json")
-        for bloque in reversed(bloques[1:]):  # Iterar del último al primero
-            try:
-                json_str = bloque.split("```")[0].strip()
-                return json.loads(json_str)
-            except (IndexError, json.JSONDecodeError):
-                pass
+            if attempt < max_attempts:
+                await asyncio.sleep(0.8 * attempt)
 
-    # ── Intento 3: Buscar bloques markdown genéricos ``` ... ```
-    if "```" in raw:
-        bloques = raw.split("```")
-        for bloque in reversed(bloques[1:]):
-            try:
-                json_str = bloque.strip()
-                # Verificar rápido si se parece a JSON antes de intentar parsear
-                if json_str.startswith("{") or json_str.startswith("["):
-                    return json.loads(json_str)
-            except json.JSONDecodeError:
-                pass
-
-    # ── Intento 4: Indexado bruto (Ignora el 'thinking process' extra) ────────
-    start_idx = raw.find('{')
-    end_idx = raw.rfind('}')
-    if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
-        try:
-            return json.loads(raw[start_idx:end_idx+1])
-        except json.JSONDecodeError:
-            pass
-
-    # ── Todos los intentos fallaron ──────────────────────────────────────────────
     raise ValueError(
-        f"El modelo no devolvio JSON valido tras 4 intentos de extraccion.\n"
-        f"Longitud total de la respuesta: {len(raw)} chars.\n"
-        f"Primeros 600 chars: {raw[:600]}\n"
-        f"... Últimos 200 chars: {raw[-200:]}"
+        f"No se obtuvo JSON válido desde '{FREE_ROUTER_ID}' tras {max_attempts} intentos. "
+        f"Último detalle: {last_error}"
     )

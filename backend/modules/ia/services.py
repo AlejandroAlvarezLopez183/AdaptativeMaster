@@ -2,7 +2,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from fastapi import HTTPException
 from uuid import UUID
-from typing import List
+from typing import List, Any
 
 from sqlalchemy.orm import selectinload
 from . import models, schemas
@@ -57,24 +57,70 @@ async def obtener_leccion_de_usuario(
         raise HTTPException(status_code=404, detail="Lección no encontrada")
     return leccion
 
+def _calcular_alcance_por_nivel(nivel_raw: str) -> dict[str, Any]:
+    """Determina la profundidad del temario (módulos y casillas) según el nivel elegido."""
+    norm = (nivel_raw or "").strip().lower()
+    if norm in ("avanzado", "experto", "profesional", "advanced"):
+        return {
+            "nivel_label": "Avanzado",
+            "modulos_rango": "7 a 8",
+            "lecciones_por_modulo": "4 a 5",
+            "total_rango": "32 a 40",
+            "enfoque_nivel": (
+                "Nivel profesional avanzado: omite lo básico y profundiza en arquitectura, "
+                "funcionamiento interno, optimización, seguridad, escalabilidad, trade-offs y casos reales de producción."
+            ),
+            "max_tokens": 12000,
+        }
+    if norm in ("bases", "intermedio", "intermediate"):
+        return {
+            "nivel_label": "Intermedio",
+            "modulos_rango": "5 a 6",
+            "lecciones_por_modulo": "4 a 5",
+            "total_rango": "22 a 28",
+            "enfoque_nivel": (
+                "Nivel intermedio completo: repasa brevemente bases clave y profundiza en patrones aplicados, "
+                "estructuras reales, manejo de errores, integraciones y resolución práctica de problemas."
+            ),
+            "max_tokens": 9000,
+        }
+    return {
+        "nivel_label": "Principiante",
+        "modulos_rango": "3 a 4",
+        "lecciones_por_modulo": "4 a 5",
+        "total_rango": "14 a 18",
+        "enfoque_nivel": (
+            "Nivel principiante desde cero: cimientos claros, terminología esencial, ejemplos guiados "
+            "paso a paso y práctica progresiva sin asumir experiencia previa."
+        ),
+        "max_tokens": 7000,
+    }
+
+
 async def generar_ruta(
     db: AsyncSession,
     usuario_id: UUID,
     ruta_in: schemas.RutaAprendizajeCreate
 ) -> models.RutaAprendizaje:
+    alcance = _calcular_alcance_por_nivel(ruta_in.nivel_objetivo)
+
     # 1. Crear el registro base de la ruta
     nueva_ruta = models.RutaAprendizaje(
         usuario_id=usuario_id,
         tema=ruta_in.tema,
-        nivel_objetivo=ruta_in.nivel_objetivo
+        nivel_objetivo=alcance["nivel_label"]
     )
     db.add(nueva_ruta)
     await db.flush()  # Obtenemos el ID antes del commit
 
-    # 2. Construir el prompt con el perfil del usuario y llamar al LLM
+    # 2. Construir el prompt con el perfil del usuario y el alcance dinámico por nivel
     prompt_usuario = RUTA_GENERATION_PROMPT.format(
         tema=ruta_in.tema,
-        nivel=ruta_in.nivel_objetivo,
+        nivel=alcance["nivel_label"],
+        modulos_rango=alcance["modulos_rango"],
+        lecciones_por_modulo=alcance["lecciones_por_modulo"],
+        total_rango=alcance["total_rango"],
+        enfoque_nivel=alcance["enfoque_nivel"],
         tiempo=getattr(ruta_in, 'tiempo', '30 minutos al dia'),
         objetivo=getattr(ruta_in, 'objetivo', 'Crecimiento profesional'),
         estilo_aprendizaje=getattr(ruta_in, 'estilo_aprendizaje', 'Practico'),
@@ -88,7 +134,7 @@ async def generar_ruta(
             ],
             model_key="ruta",
             temperature=0.4,
-            max_tokens=8000,
+            max_tokens=alcance["max_tokens"],
         )
     except Exception as e:
         # Si la IA falla, hacemos rollback de la ruta base (no dejamos basura en la BD)
@@ -360,11 +406,34 @@ async def generar_contenido_leccion(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error generando contenido de lección: {e}")
 
-    # 4. Actualizar la lección en DB (haciendo un merge con el contenido existente si lo hay)
+    # 4. Buscar un video REAL y ÚNICO en YouTube (sin repetir videos de otras lecciones de la misma ruta)
+    from modules.compartido.youtube_search import buscar_video_youtube_unico
+
+    res_otras = await db.execute(
+        select(models.Leccion.contenido).where(
+            models.Leccion.ruta_id == leccion.ruta_id,
+            models.Leccion.id != leccion.id,
+        )
+    )
+    urls_usadas = [
+        c.get("video_url")
+        for c in res_otras.scalars().all()
+        if isinstance(c, dict) and c.get("video_url")
+    ]
+
+    video_query = str(contenido_generado.get("video_search_query") or "").strip()
+    if not video_query:
+        video_query = f"{ruta.tema} {leccion.titulo} tutorial español"
+
+    video_encontrado = await buscar_video_youtube_unico(video_query, urls_usadas=urls_usadas)
+
+    # 5. Actualizar la lección en DB (haciendo un merge con el contenido existente si lo hay)
     contenido_actual = dict(leccion.contenido) if leccion.contenido else {}
     
     contenido_actual["teoria"] = contenido_generado.get("teoria", "")
-    contenido_actual["video_url"] = contenido_generado.get("video_url", "")
+    contenido_actual["video_search_query"] = video_query
+    contenido_actual["video_url"] = video_encontrado["video_url"] if video_encontrado else ""
+    contenido_actual["video_titulo"] = video_encontrado["video_titulo"] if video_encontrado else ""
     contenido_actual["recursos_extra"] = contenido_generado.get("recursos_extra", [])
     
     from sqlalchemy.orm.attributes import flag_modified
@@ -470,6 +539,425 @@ async def obtener_o_generar_examen_leccion(
         titulo=leccion.titulo,
         tipo=tipo,
         preguntas=[schemas.PreguntaExamen(**p) for p in preguntas_limpias],
+    )
+
+
+MINIJUEGO_SCHEMAS = {
+    "EMPAREJAR": """{
+  "pares": [
+    {"termino": "Concepto técnico 1", "definicion": "Definición precisa y breve 1"},
+    {"termino": "Concepto técnico 2", "definicion": "Definición precisa y breve 2"},
+    {"termino": "Concepto técnico 3", "definicion": "Definición precisa y breve 3"},
+    {"termino": "Concepto técnico 4", "definicion": "Definición precisa y breve 4"}
+  ]
+}""",
+    "VERDADERO_FALSO": """{
+  "preguntas": [
+    {"afirmacion": "Afirmación técnica clara 1", "es_verdad": true, "explicacion": "Por qué es verdadera"},
+    {"afirmacion": "Afirmación técnica clara 2", "es_verdad": false, "explicacion": "Por qué es falsa"},
+    {"afirmacion": "Afirmación técnica clara 3", "es_verdad": true, "explicacion": "Por qué es verdadera"},
+    {"afirmacion": "Afirmación técnica clara 4", "es_verdad": false, "explicacion": "Por qué es falsa"}
+  ]
+}""",
+    "RELLENAR": """{
+  "ejercicios": [
+    {"frase": "En este contexto, ___ se utiliza para lograr...", "respuesta": "termino_correcto", "opciones": ["termino_correcto", "distractor_1", "distractor_2", "distractor_3"]},
+    {"frase": "Para optimizar el proceso conviene aplicar ___.", "respuesta": "otra_clave", "opciones": ["distractor_a", "otra_clave", "distractor_b", "distractor_c"]},
+    {"frase": "El componente ___ gestiona la comunicación principal.", "respuesta": "clave_3", "opciones": ["distractor_x", "distractor_y", "clave_3", "distractor_z"]},
+    {"frase": "Cuando ocurre un error, ___ permite recuperarse.", "respuesta": "clave_4", "opciones": ["distractor_1", "distractor_2", "distractor_3", "clave_4"]}
+  ]
+}""",
+    "ORDENAR": """{
+  "fragmentos": [
+    "Paso 1 en orden lógico correcto",
+    "Paso 2 en orden lógico correcto",
+    "Paso 3 en orden lógico correcto",
+    "Paso 4 en orden lógico correcto"
+  ],
+  "orden_correcto": [0, 1, 2, 3]
+}""",
+}
+
+
+def _normalizar_datos_minijuego(tipo: str, raw: Any) -> dict | None:
+    """Valida y normaliza la estructura JSON del minijuego según su tipo."""
+    if not isinstance(raw, dict):
+        return None
+    # Por si el modelo envuelve la respuesta dentro de {"datos_minijuego": {...}}
+    data = raw.get("datos_minijuego") if isinstance(raw.get("datos_minijuego"), dict) else raw
+
+    if tipo == "EMPAREJAR":
+        pares = []
+        for p in data.get("pares", []):
+            if isinstance(p, dict) and p.get("termino") and p.get("definicion"):
+                pares.append({
+                    "termino": str(p["termino"]).strip(),
+                    "definicion": str(p["definicion"]).strip(),
+                })
+        return {"pares": pares} if len(pares) >= 2 else None
+
+    if tipo == "VERDADERO_FALSO":
+        preguntas = []
+        for q in data.get("preguntas", []):
+            if isinstance(q, dict) and q.get("afirmacion") and "es_verdad" in q:
+                es_v = q["es_verdad"]
+                if isinstance(es_v, str):
+                    es_v = es_v.strip().lower() in ("true", "verdadero", "si", "sí", "1")
+                preguntas.append({
+                    "afirmacion": str(q["afirmacion"]).strip(),
+                    "es_verdad": bool(es_v),
+                    "explicacion": str(q.get("explicacion", "")).strip(),
+                })
+        return {"preguntas": preguntas} if len(preguntas) >= 2 else None
+
+    if tipo == "RELLENAR":
+        ejercicios = []
+        for ej in data.get("ejercicios", []):
+            if not isinstance(ej, dict) or not ej.get("frase") or not ej.get("respuesta"):
+                continue
+            frase = str(ej["frase"]).strip()
+            resp = str(ej["respuesta"]).strip()
+            if "___" not in frase:
+                frase = f"{frase} ___"
+            opciones = [str(o).strip() for o in ej.get("opciones", []) if str(o).strip()]
+            if resp not in opciones:
+                opciones.insert(0, resp)
+            if len(opciones) >= 2:
+                ejercicios.append({
+                    "frase": frase,
+                    "respuesta": resp,
+                    "opciones": opciones[:4],
+                })
+        return {"ejercicios": ejercicios} if len(ejercicios) >= 2 else None
+
+    if tipo == "ORDENAR":
+        fragmentos = [str(f).strip() for f in data.get("fragmentos", []) if str(f).strip()]
+        if len(fragmentos) < 3:
+            return None
+        orden = data.get("orden_correcto")
+        expected_set = set(range(len(fragmentos)))
+        if (
+            not isinstance(orden, list)
+            or len(orden) != len(fragmentos)
+            or set(int(x) for x in orden if isinstance(x, int) or (isinstance(x, str) and x.isdigit())) != expected_set
+        ):
+            orden_clean = list(range(len(fragmentos)))
+        else:
+            orden_clean = [int(x) for x in orden]
+        return {"fragmentos": fragmentos, "orden_correcto": orden_clean}
+
+    return None
+
+
+async def obtener_o_generar_minijuego_leccion(
+    db: AsyncSession,
+    leccion_id: UUID,
+    usuario_id: UUID
+) -> schemas.MinijuegoLeccionResponse:
+    from modules.compartido.prompts import MINIJUEGO_GENERATION_PROMPT
+    from sqlalchemy.orm.attributes import flag_modified
+
+    leccion = await obtener_leccion_de_usuario(db, leccion_id, usuario_id)
+    contenido_actual = dict(leccion.contenido) if leccion.contenido else {}
+
+    tipo_minijuego = str(contenido_actual.get("tipo_minijuego") or "EMPAREJAR").upper().strip()
+    if tipo_minijuego not in MINIJUEGO_SCHEMAS:
+        tipo_minijuego = "EMPAREJAR"
+
+    # 1. Si ya existen datos válidos cacheados en BD, devolverlos sin llamar a la IA
+    datos_cache = _normalizar_datos_minijuego(tipo_minijuego, contenido_actual.get("datos_minijuego"))
+    if datos_cache is not None:
+        return schemas.MinijuegoLeccionResponse(
+            leccion_id=leccion.id,
+            titulo=leccion.titulo,
+            tipo_minijuego=tipo_minijuego,
+            datos_minijuego=datos_cache,
+        )
+
+    # 2. Si no existen, generarlos bajo demanda con IA
+    result = await db.execute(select(models.RutaAprendizaje).where(models.RutaAprendizaje.id == leccion.ruta_id))
+    ruta = result.scalars().first()
+    if not ruta:
+        raise HTTPException(status_code=404, detail="Ruta no encontrada para esta lección")
+
+    resumen = contenido_actual.get("resumen", "")
+    objetivos = contenido_actual.get("objetivos", [])
+    if objetivos:
+        resumen = f"{resumen} | Objetivos: {', '.join(objetivos)}".strip(" |")
+
+    prompt = MINIJUEGO_GENERATION_PROMPT.format(
+        tema_ruta=ruta.tema,
+        modulo_titulo=contenido_actual.get("modulo_titulo", "Módulo de práctica"),
+        titulo_leccion=leccion.titulo,
+        nivel=ruta.nivel_objetivo,
+        dificultad=leccion.dificultad,
+        resumen=resumen or f"Práctica interactiva sobre {leccion.titulo}",
+        tipo_minijuego=tipo_minijuego,
+        esquema_json=MINIJUEGO_SCHEMAS[tipo_minijuego],
+    )
+
+    try:
+        raw_json = await chat_completion_json(
+            messages=[{"role": "user", "content": prompt}],
+            model_key="ruta",
+            temperature=0.55,
+            max_tokens=2500,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error generando minijuego con IA: {e}")
+
+    datos_limpios = _normalizar_datos_minijuego(tipo_minijuego, raw_json)
+    if datos_limpios is None:
+        raise HTTPException(
+            status_code=500,
+            detail="La IA no devolvió datos válidos para el minijuego. Intenta de nuevo."
+        )
+
+    # 3. Guardar en caché dentro de leccion.contenido
+    contenido_actual["tipo_minijuego"] = tipo_minijuego
+    contenido_actual["datos_minijuego"] = datos_limpios
+    leccion.contenido = contenido_actual
+    flag_modified(leccion, "contenido")
+    await db.commit()
+
+    return schemas.MinijuegoLeccionResponse(
+        leccion_id=leccion.id,
+        titulo=leccion.titulo,
+        tipo_minijuego=tipo_minijuego,
+        datos_minijuego=datos_limpios,
+    )
+
+
+def _normalizar_lecciones_generadas(ruta_generada: dict, nivel_default: str) -> List[schemas.LeccionPreviewItem]:
+    """Normaliza las lecciones devueltas por el LLM a una lista plana y ordenada de LeccionPreviewItem."""
+    lecciones_json = ruta_generada.get("lecciones", [])
+
+    if "modulos" in ruta_generada and isinstance(ruta_generada["modulos"], list):
+        lecciones_json = []
+        orden_idx = 1
+        for mod in ruta_generada["modulos"]:
+            mod_num = mod.get("numero") or mod.get("orden") or 1
+            mod_titulo = mod.get("titulo") or f"Módulo {mod_num}"
+            mod_desc = mod.get("descripcion", "")
+            for lec in mod.get("lecciones", []):
+                lec["orden"] = orden_idx
+                lec["modulo_numero"] = mod_num
+                lec["modulo_titulo"] = mod_titulo
+                lec["modulo_descripcion"] = mod_desc
+                lecciones_json.append(lec)
+                orden_idx += 1
+
+    items: List[schemas.LeccionPreviewItem] = []
+    for idx, lec_data in enumerate(lecciones_json, start=1):
+        if not isinstance(lec_data, dict):
+            continue
+        orden_lec = int(lec_data.get("orden") or idx)
+        mod_num_def = int(lec_data.get("modulo_numero") or ((orden_lec - 1) // 4 + 1))
+        mod_tit_def = str(lec_data.get("modulo_titulo") or f"Módulo {mod_num_def}").strip()
+        mod_desc_def = str(lec_data.get("modulo_descripcion") or "").strip()
+        tipo_lec = str(lec_data.get("tipo") or "lesson").strip().lower()
+        if tipo_lec not in ("lesson", "minijuego", "quiz", "boss"):
+            tipo_lec = "lesson"
+        tipo_mj = lec_data.get("tipo_minijuego") if tipo_lec == "minijuego" else None
+
+        items.append(schemas.LeccionPreviewItem(
+            orden=idx,
+            modulo_numero=mod_num_def,
+            modulo_titulo=mod_tit_def,
+            modulo_descripcion=mod_desc_def,
+            titulo=str(lec_data.get("titulo") or f"Lección {idx}").strip(),
+            dificultad=str(lec_data.get("dificultad") or nivel_default),
+            resumen=str(lec_data.get("resumen") or "").strip(),
+            objetivos=lec_data.get("objetivos") if isinstance(lec_data.get("objetivos"), list) else [],
+            tipo=tipo_lec,
+            tipo_minijuego=tipo_mj,
+        ))
+    return items
+
+
+async def previsualizar_ruta(
+    ruta_in: schemas.RutaAprendizajeCreate
+) -> schemas.RutaPreviewResponse:
+    alcance = _calcular_alcance_por_nivel(ruta_in.nivel_objetivo)
+
+    prompt_usuario = RUTA_GENERATION_PROMPT.format(
+        tema=ruta_in.tema,
+        nivel=alcance["nivel_label"],
+        modulos_rango=alcance["modulos_rango"],
+        lecciones_por_modulo=alcance["lecciones_por_modulo"],
+        total_rango=alcance["total_rango"],
+        enfoque_nivel=alcance["enfoque_nivel"],
+        tiempo=getattr(ruta_in, 'tiempo', '30 minutos al dia'),
+        objetivo=getattr(ruta_in, 'objetivo', 'Crecimiento profesional'),
+        estilo_aprendizaje=getattr(ruta_in, 'estilo_aprendizaje', 'Practico'),
+        tono_tutor=getattr(ruta_in, 'tono_tutor', 'Amigable'),
+    )
+
+    try:
+        ruta_generada = await chat_completion_json(
+            messages=[{"role": "user", "content": prompt_usuario}],
+            model_key="ruta",
+            temperature=0.4,
+            max_tokens=alcance["max_tokens"],
+        )
+    except Exception as e:
+        print(f"[ERROR] Falló OpenRouter al previsualizar ruta: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail="La IA está saturada y no pudo generar la vista previa del temario. Intenta de nuevo."
+        )
+
+    lecciones_preview = _normalizar_lecciones_generadas(ruta_generada, alcance["nivel_label"])
+    if not lecciones_preview:
+        raise HTTPException(
+            status_code=500,
+            detail="La IA devolvió un temario vacío. Intenta generar de nuevo."
+        )
+
+    return schemas.RutaPreviewResponse(
+        tema=ruta_in.tema,
+        titulo=str(ruta_generada.get("titulo") or ruta_in.tema).strip(),
+        descripcion=str(ruta_generada.get("descripcion") or "").strip(),
+        nivel_objetivo=alcance["nivel_label"],
+        lecciones=lecciones_preview,
+    )
+
+
+async def confirmar_ruta(
+    db: AsyncSession,
+    usuario_id: UUID,
+    ruta_confirm: schemas.RutaConfirmarCreate
+) -> models.RutaAprendizaje:
+    alcance = _calcular_alcance_por_nivel(ruta_confirm.nivel_objetivo)
+    nueva_ruta = models.RutaAprendizaje(
+        usuario_id=usuario_id,
+        tema=ruta_confirm.tema.strip(),
+        nivel_objetivo=alcance["nivel_label"],
+    )
+    db.add(nueva_ruta)
+    await db.flush()
+
+    for idx, lec in enumerate(ruta_confirm.lecciones, start=1):
+        tipo_lec = lec.tipo if lec.tipo in ("lesson", "minijuego", "quiz", "boss") else "lesson"
+        leccion = models.Leccion(
+            ruta_id=nueva_ruta.id,
+            orden=idx,
+            titulo=lec.titulo.strip() or f"Lección {idx}",
+            dificultad=lec.dificultad or alcance["nivel_label"],
+            contenido={
+                "resumen": lec.resumen,
+                "objetivos": lec.objetivos,
+                "tipo": tipo_lec,
+                "tipo_minijuego": lec.tipo_minijuego if tipo_lec == "minijuego" else None,
+                "datos_minijuego": None,
+                "modulo_numero": lec.modulo_numero,
+                "modulo_titulo": lec.modulo_titulo,
+                "modulo_descripcion": lec.modulo_descripcion,
+            }
+        )
+        db.add(leccion)
+
+    await db.commit()
+    await db.refresh(nueva_ruta, ["lecciones"])
+    return nueva_ruta
+
+
+async def expandir_ruta(
+    db: AsyncSession,
+    ruta_id: UUID,
+    usuario_id: UUID,
+    enfoque: str | None = None
+) -> schemas.ExpandirRutaResponse:
+    from modules.compartido.prompts import EXPANDIR_RUTA_PROMPT
+
+    ruta = await obtener_ruta_por_id(db, ruta_id, usuario_id)
+    lecciones_existentes = sorted(ruta.lecciones, key=lambda x: x.orden) if ruta.lecciones else []
+
+    max_orden = max((l.orden for l in lecciones_existentes), default=0)
+    max_modulo = 0
+    for l in lecciones_existentes:
+        c = l.contenido or {}
+        if isinstance(c.get("modulo_numero"), int):
+            max_modulo = max(max_modulo, c["modulo_numero"])
+    if max_modulo == 0 and lecciones_existentes:
+        max_modulo = (len(lecciones_existentes) - 1) // 4 + 1
+
+    siguiente_modulo = max_modulo + 1
+    orden_inicial = max_orden + 1
+
+    temario_lines = [f"- {l.orden}. {l.titulo}" for l in lecciones_existentes]
+    temario_actual = "\n".join(temario_lines) if temario_lines else "(Sin lecciones previas)"
+    enfoque_limpio = (enfoque or "").strip() or "Siguiente nivel lógico de profundización y aplicación real"
+
+    prompt = EXPANDIR_RUTA_PROMPT.format(
+        tema_ruta=ruta.tema,
+        nivel=ruta.nivel_objetivo,
+        siguiente_modulo_num=siguiente_modulo,
+        orden_inicial=orden_inicial,
+        enfoque_usuario=enfoque_limpio,
+        temario_actual=temario_actual,
+    )
+
+    try:
+        mod_json = await chat_completion_json(
+            messages=[{"role": "user", "content": prompt}],
+            model_key="ruta",
+            temperature=0.45,
+            max_tokens=4000,
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"No se pudo generar el nuevo módulo con IA: {e}"
+        )
+
+    lecciones_nuevas_raw = mod_json.get("lecciones", [])
+    if not isinstance(lecciones_nuevas_raw, list) or len(lecciones_nuevas_raw) == 0:
+        raise HTTPException(
+            status_code=500,
+            detail="La IA no devolvió lecciones válidas para el nuevo módulo. Intenta de nuevo."
+        )
+
+    modulo_titulo = str(mod_json.get("modulo_titulo") or f"Módulo {siguiente_modulo}: Profundización").strip()
+    modulo_desc = str(mod_json.get("modulo_descripcion") or "").strip()
+
+    nuevas_lecciones: List[models.Leccion] = []
+    for offset, lec_data in enumerate(lecciones_nuevas_raw):
+        if not isinstance(lec_data, dict):
+            continue
+        tipo_lec = str(lec_data.get("tipo") or "lesson").strip().lower()
+        if tipo_lec not in ("lesson", "minijuego", "quiz", "boss"):
+            tipo_lec = "lesson"
+        tipo_mj = lec_data.get("tipo_minijuego") if tipo_lec == "minijuego" else None
+
+        nueva_lec = models.Leccion(
+            ruta_id=ruta.id,
+            orden=orden_inicial + offset,
+            titulo=str(lec_data.get("titulo") or f"{siguiente_modulo}.{offset + 1} Lección").strip(),
+            dificultad=str(lec_data.get("dificultad") or ruta.nivel_objetivo),
+            contenido={
+                "resumen": str(lec_data.get("resumen") or "").strip(),
+                "objetivos": lec_data.get("objetivos") if isinstance(lec_data.get("objetivos"), list) else [],
+                "tipo": tipo_lec,
+                "tipo_minijuego": tipo_mj,
+                "datos_minijuego": None,
+                "modulo_numero": siguiente_modulo,
+                "modulo_titulo": modulo_titulo,
+                "modulo_descripcion": modulo_desc,
+            }
+        )
+        db.add(nueva_lec)
+        nuevas_lecciones.append(nueva_lec)
+
+    await db.commit()
+    for nl in nuevas_lecciones:
+        await db.refresh(nl)
+
+    return schemas.ExpandirRutaResponse(
+        modulo_numero=siguiente_modulo,
+        modulo_titulo=modulo_titulo,
+        lecciones_agregadas=len(nuevas_lecciones),
+        lecciones=nuevas_lecciones,
     )
 
 

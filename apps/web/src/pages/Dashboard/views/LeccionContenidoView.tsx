@@ -152,24 +152,113 @@ export function LeccionContenidoView({
       {/* Área principal (Video + Texto) */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24, marginBottom: 32 }}>
         
-        {/* Video si está disponible */}
-        {lesson.contenido?.video_url && (
-          <div style={{ 
-            width: '100%', aspectRatio: '16/9', background: '#0F172A', 
-            borderRadius: 14, overflow: 'hidden', border: '1px solid #E2E8F0',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
-          }}>
-            <iframe 
-              width="100%" 
-              height="100%" 
-              src={lesson.contenido.video_url.replace("watch?v=", "embed/")} 
-              title="Video de la lección"
-              frameBorder="0" 
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
-              allowFullScreen>
-            </iframe>
-          </div>
-        )}
+        {/* Video real de YouTube o enlace fallback */}
+        {(() => {
+          const rawVideoUrl: string = lesson.contenido?.video_url || "";
+          const searchQuery: string = lesson.contenido?.video_search_query || lesson.titulo || "";
+          const ytSearchHref = `https://www.youtube.com/results?search_query=${encodeURIComponent(searchQuery)}`;
+
+          let embedUrl = "";
+          if (rawVideoUrl) {
+            const match = rawVideoUrl.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/);
+            if (match) {
+              embedUrl = `https://www.youtube.com/embed/${match[1]}`;
+            }
+          }
+
+          if (embedUrl) {
+            return (
+              <div style={{
+                background: '#FFFFFF',
+                borderRadius: 14,
+                overflow: 'hidden',
+                border: '1px solid #E2E8F0',
+                boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
+              }}>
+                <div style={{ width: '100%', aspectRatio: '16/9', background: '#0F172A' }}>
+                  <iframe
+                    width="100%"
+                    height="100%"
+                    src={embedUrl}
+                    title={lesson.contenido?.video_titulo || "Video de la lección"}
+                    frameBorder="0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
+                <div style={{
+                  padding: '12px 18px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  flexWrap: 'wrap',
+                  background: '#F8FAFC',
+                  borderTop: '1px solid #E2E8F0'
+                }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: '#0F172A' }}>
+                    {lesson.contenido?.video_titulo || "Video recomendado para esta lección"}
+                  </span>
+                  <a
+                    href={ytSearchHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: '#2563EB',
+                      textDecoration: 'none',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    Ver más explicaciones en YouTube ↗
+                  </a>
+                </div>
+              </div>
+            );
+          }
+
+          return (
+            <div style={{
+              background: '#FFFFFF',
+              borderRadius: 14,
+              padding: '18px 22px',
+              border: '1px solid #E2E8F0',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 16,
+              flexWrap: 'wrap',
+              boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
+            }}>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: '#0F172A', marginBottom: 2 }}>
+                  Video de apoyo en YouTube
+                </div>
+                <div style={{ fontSize: 12.5, color: '#64748B' }}>
+                  Explora tutoriales específicos para <strong>{searchQuery}</strong>.
+                </div>
+              </div>
+              <a
+                href={ytSearchHref}
+                target="_blank"
+                rel="noreferrer"
+                style={{
+                  background: '#EFF6FF',
+                  color: '#1D4ED8',
+                  border: '1px solid #BFDBFE',
+                  borderRadius: 8,
+                  padding: '8px 14px',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  textDecoration: 'none'
+                }}
+              >
+                Buscar explicación en YouTube ↗
+              </a>
+            </div>
+          );
+        })()}
 
         {/* Teoría y contenido */}
         <div style={{ 

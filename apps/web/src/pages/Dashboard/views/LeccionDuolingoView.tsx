@@ -241,7 +241,15 @@ function LessonNode({
               fontFamily: "'Open Sans', system-ui, sans-serif", fontSize: 10, color: isLocked ? "#64748B" : chapterColor,
               letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 700, margin: "0 0 4px",
             }}>
-              {type === "boss" ? "Examen de Sección" : type === "checkpoint" ? "Punto de control" : type === "quiz" ? "Quiz" : "Lección"}
+              {type === "boss"
+                ? "Examen Final"
+                : type === "checkpoint"
+                ? "Punto de control"
+                : type === "quiz"
+                ? "Evaluación del Módulo"
+                : type === "minijuego"
+                ? "Práctica Interactiva"
+                : "Lección"}
               {isLocked && " · Bloqueado"}
             </p>
             <p style={{
@@ -338,6 +346,29 @@ export function LeccionDuolingoView({ rutaId, leccionId, onOpenLesson, onOpenQui
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [showExpandModal, setShowExpandModal] = useState(false);
+  const [expandEnfoque, setExpandEnfoque] = useState("");
+  const [expanding, setExpanding] = useState(false);
+  const [expandError, setExpandError] = useState<string | null>(null);
+
+  const handleExpandFromMap = async () => {
+    if (!rutaId || expanding) return;
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    setExpanding(true);
+    setExpandError(null);
+    try {
+      await iaClient.expandirRuta(rutaId, expandEnfoque, token);
+      setShowExpandModal(false);
+      setExpandEnfoque("");
+      setReloadKey((k) => k + 1);
+    } catch (err: any) {
+      setExpandError(err?.message || "No se pudo generar el nuevo módulo. Intenta de nuevo.");
+    } finally {
+      setExpanding(false);
+    }
+  };
 
   useEffect(() => {
     const fetchRuta = async () => {
@@ -399,7 +430,7 @@ export function LeccionDuolingoView({ rutaId, leccionId, onOpenLesson, onOpenQui
                 id: lec.id,
                 title: lec.titulo,
                 status: status,
-                xp: isBoss ? 100 : lec.contenido?.tipo === 'minijuego' ? 50 : 20,
+                xp: isBoss ? 100 : lec.contenido?.tipo === 'quiz' ? 60 : lec.contenido?.tipo === 'minijuego' ? 50 : 20,
                 type: (isBoss ? "boss" : (lec.contenido?.tipo as any) || "lesson"),
                 tipoMinijuego: lec.contenido?.tipo_minijuego,
                 datosMinijuego: lec.contenido?.datos_minijuego,
@@ -438,7 +469,7 @@ export function LeccionDuolingoView({ rutaId, leccionId, onOpenLesson, onOpenQui
                 id: lec.id,
                 title: lec.titulo,
                 status: status,
-                xp: isBoss ? 100 : lec.contenido?.tipo === 'minijuego' ? 50 : 20,
+                xp: isBoss ? 100 : lec.contenido?.tipo === 'quiz' ? 60 : lec.contenido?.tipo === 'minijuego' ? 50 : 20,
                 type: isBoss ? "boss" : (lec.contenido?.tipo as any) || "lesson",
                 tipoMinijuego: lec.contenido?.tipo_minijuego,
                 datosMinijuego: lec.contenido?.datos_minijuego,
@@ -463,7 +494,7 @@ export function LeccionDuolingoView({ rutaId, leccionId, onOpenLesson, onOpenQui
       }
     };
     fetchRuta();
-  }, [rutaId]);
+  }, [rutaId, reloadKey]);
 
   useEffect(() => {
     const container = scrollContainerRef.current;
@@ -577,22 +608,136 @@ export function LeccionDuolingoView({ rutaId, leccionId, onOpenLesson, onOpenQui
             );
           })}
 
-          {/* Final */}
+          {/* Final + Botón expandir ruta */}
           <div style={{ 
             display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", 
-            marginLeft: 48, padding: "28px 24px", background: "#FFFFFF", borderRadius: 14, 
-            border: "1px solid #E2E8F0", minWidth: 200, boxShadow: "0 1px 3px rgba(0,0,0,0.03)"
+            marginLeft: 48, padding: "24px 22px", background: "#FFFFFF", borderRadius: 14, 
+            border: "1px solid #E2E8F0", minWidth: 230, boxShadow: "0 1px 3px rgba(0,0,0,0.03)",
+            gap: 10
           }}>
-            <p style={{ fontFamily: "'Open Sans', system-ui, sans-serif", fontSize: 16, fontWeight: 700, color: "#0F172A", margin: "0 0 4px" }}>
-              Meta del curso
-            </p>
-            <p style={{ fontFamily: "'Open Sans', system-ui, sans-serif", fontSize: 12, color: "#64748B", margin: 0 }}>
-              Completa todas las secciones
-            </p>
+            <div>
+              <p style={{ fontFamily: "'Open Sans', system-ui, sans-serif", fontSize: 16, fontWeight: 700, color: "#0F172A", margin: "0 0 4px" }}>
+                Meta del curso
+              </p>
+              <p style={{ fontFamily: "'Open Sans', system-ui, sans-serif", fontSize: 12, color: "#64748B", margin: 0 }}>
+                ¿Quieres profundizar aún más?
+              </p>
+            </div>
+            <button
+              onClick={() => { setExpandError(null); setShowExpandModal(true); }}
+              style={{
+                background: "#EFF6FF",
+                color: "#1D4ED8",
+                border: "1px solid #BFDBFE",
+                borderRadius: 8,
+                padding: "8px 14px",
+                fontSize: 12.5,
+                fontWeight: 600,
+                cursor: "pointer"
+              }}
+            >
+              + Agregar módulo con IA
+            </button>
           </div>
 
         </div>
       </div>
+
+      {/* Modal expandir desde el mapa */}
+      {showExpandModal && (
+        <div
+          onClick={() => !expanding && setShowExpandModal(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(15, 23, 42, 0.6)",
+            backdropFilter: "blur(4px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 9999,
+            padding: 16
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: "#FFFFFF",
+              borderRadius: 16,
+              maxWidth: 460,
+              width: "100%",
+              padding: "26px 24px",
+              boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)",
+              border: "1px solid #E2E8F0",
+              fontFamily: "'Open Sans', system-ui, sans-serif"
+            }}
+          >
+            <h3 style={{ margin: "0 0 8px", fontSize: 18, fontWeight: 700, color: "#0F172A" }}>
+              Expandir mapa con un nuevo módulo
+            </h3>
+            <p style={{ margin: "0 0 16px", fontSize: 13.5, color: "#64748B", lineHeight: 1.5 }}>
+              Añade 4–5 nuevas actividades (teoría, minijuego y quiz) al final de este mapa sin repetir lo que ya tienes.
+            </p>
+            <input
+              type="text"
+              placeholder="Subtema opcional (ej. Patrones avanzados, Testing...)"
+              value={expandEnfoque}
+              onChange={(e) => setExpandEnfoque(e.target.value)}
+              disabled={expanding}
+              style={{
+                width: "100%",
+                padding: "10px 14px",
+                borderRadius: 8,
+                border: "1px solid #CBD5E1",
+                fontSize: 14,
+                color: "#0F172A",
+                outline: "none",
+                boxSizing: "border-box",
+                marginBottom: 14
+              }}
+            />
+            {expandError && (
+              <div style={{ background: "#FEF2F2", border: "1px solid #FECACA", color: "#DC2626", padding: 10, borderRadius: 8, fontSize: 13, marginBottom: 14 }}>
+                {expandError}
+              </div>
+            )}
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+              <button
+                onClick={() => setShowExpandModal(false)}
+                disabled={expanding}
+                style={{
+                  background: "#FFFFFF",
+                  border: "1px solid #CBD5E1",
+                  color: "#475569",
+                  borderRadius: 8,
+                  padding: "8px 16px",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: expanding ? "not-allowed" : "pointer"
+                }}
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleExpandFromMap}
+                disabled={expanding}
+                style={{
+                  background: expanding ? "#94A3B8" : "#2563EB",
+                  border: "none",
+                  color: "#FFFFFF",
+                  borderRadius: 8,
+                  padding: "8px 18px",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: expanding ? "wait" : "pointer"
+                }}
+              >
+                {expanding ? "Generando..." : "✨ Agregar módulo"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

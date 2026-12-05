@@ -107,6 +107,41 @@ export interface ExamenLeccionResponse {
   preguntas: PreguntaExamen[];
 }
 
+export interface MinijuegoLeccionResponse {
+  leccion_id: string;
+  titulo: string;
+  tipo_minijuego: 'EMPAREJAR' | 'VERDADERO_FALSO' | 'RELLENAR' | 'ORDENAR' | string;
+  datos_minijuego: Record<string, any>;
+}
+
+export interface ExpandirRutaResponse {
+  modulo_numero: number;
+  modulo_titulo: string;
+  lecciones_agregadas: number;
+  lecciones: Leccion[];
+}
+
+export interface LeccionPreviewItem {
+  orden: number;
+  modulo_numero: number;
+  modulo_titulo: string;
+  modulo_descripcion: string;
+  titulo: string;
+  dificultad: string;
+  resumen: string;
+  objetivos: string[];
+  tipo: string;
+  tipo_minijuego?: string | null;
+}
+
+export interface RutaPreviewResponse {
+  tema: string;
+  titulo: string;
+  descripcion: string;
+  nivel_objetivo: string;
+  lecciones: LeccionPreviewItem[];
+}
+
 // Módulo Progreso
 export interface Habilidad {
   nombre: string;

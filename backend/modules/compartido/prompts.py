@@ -71,14 +71,7 @@ DEBES envolver tu respuesta completa en un bloque de código markdown de la sigu
       "resumen": "Práctica activa emparejando conceptos con sus definiciones.",
       "objetivos": ["Reforzar vocabulario del módulo"],
       "tipo": "minijuego",
-      "tipo_minijuego": "EMPAREJAR",
-      "datos_minijuego": {{
-        "pares": [
-          {{"termino": "Término 1", "definicion": "Definición clara y concisa 1"}},
-          {{"termino": "Término 2", "definicion": "Definición clara y concisa 2"}},
-          {{"termino": "Término 3", "definicion": "Definición clara y concisa 3"}}
-        ]
-      }}
+      "tipo_minijuego": "EMPAREJAR"
     }},
     {{
       "orden": 3,
@@ -101,16 +94,21 @@ DEBES envolver tu respuesta completa en un bloque de código markdown de la sigu
       "resumen": "Evalúa afirmaciones para despejar mitos sobre este módulo.",
       "objetivos": ["Identificar aciertos y errores comunes"],
       "tipo": "minijuego",
-      "tipo_minijuego": "VERDADERO_FALSO",
-      "datos_minijuego": {{
-        "preguntas": [
-          {{"afirmacion": "Afirmación técnica A", "es_verdad": true, "explicacion": "Razón pedagógica"}},
-          {{"afirmacion": "Afirmación técnica B", "es_verdad": false, "explicacion": "Explicación de por qué es falso"}}
-        ]
-      }}
+      "tipo_minijuego": "VERDADERO_FALSO"
     }},
     {{
       "orden": 5,
+      "modulo_numero": 1,
+      "modulo_titulo": "Módulo 1: Fundamentos y Sintaxis Esencial",
+      "modulo_descripcion": "Comprende los pilares y conceptos elementales del tema",
+      "titulo": "1.5 Quiz del Módulo 1: Validación de Fundamentos",
+      "dificultad": "Principiante",
+      "resumen": "Evaluación parcial para comprobar el dominio del Módulo 1.",
+      "objetivos": ["Validar comprensión integral del módulo"],
+      "tipo": "quiz"
+    }},
+    {{
+      "orden": 6,
       "modulo_numero": 2,
       "modulo_titulo": "Módulo 2: Lógica Aplicada y Flujo de Trabajo",
       "modulo_descripcion": "Aplica técnicas y procesos más avanzados",
@@ -121,7 +119,7 @@ DEBES envolver tu respuesta completa en un bloque de código markdown de la sigu
       "tipo": "lesson"
     }},
     {{
-      "orden": 6,
+      "orden": 7,
       "modulo_numero": 2,
       "modulo_titulo": "Módulo 2: Lógica Aplicada y Flujo de Trabajo",
       "modulo_descripcion": "Aplica técnicas y procesos más avanzados",
@@ -130,15 +128,10 @@ DEBES envolver tu respuesta completa en un bloque de código markdown de la sigu
       "resumen": "Completa el código o la sentencia con la palabra correcta.",
       "objetivos": ["Precisión sintáctica"],
       "tipo": "minijuego",
-      "tipo_minijuego": "RELLENAR",
-      "datos_minijuego": {{
-        "ejercicios": [
-          {{"frase": "La sentencia ___ permite...", "respuesta": "palabra_clave", "opciones": ["palabra_clave", "opcion2", "opcion3", "opcion4"]}}
-        ]
-      }}
+      "tipo_minijuego": "RELLENAR"
     }},
     {{
-      "orden": 7,
+      "orden": 8,
       "modulo_numero": 2,
       "modulo_titulo": "Módulo 2: Lógica Aplicada y Flujo de Trabajo",
       "modulo_descripcion": "Aplica técnicas y procesos más avanzados",
@@ -149,23 +142,18 @@ DEBES envolver tu respuesta completa en un bloque de código markdown de la sigu
       "tipo": "lesson"
     }},
     {{
-      "orden": 8,
+      "orden": 9,
       "modulo_numero": 2,
       "modulo_titulo": "Módulo 2: Lógica Aplicada y Flujo de Trabajo",
       "modulo_descripcion": "Aplica técnicas y procesos más avanzados",
-      "titulo": "2.4 Minijuego: Secuencia y Orden lógico",
+      "titulo": "2.4 Quiz del Módulo 2: Lógica Aplicada",
       "dificultad": "Intermedio",
-      "resumen": "Ordena el procedimiento o algoritmo en su secuencia correcta.",
-      "objetivos": ["Comprender la cronología de ejecución"],
-      "tipo": "minijuego",
-      "tipo_minijuego": "ORDENAR",
-      "datos_minijuego": {{
-        "fragmentos": ["Paso 2", "Paso 1", "Paso 3"],
-        "orden_correcto": [1, 0, 2]
-      }}
+      "resumen": "Evaluación parcial de los temas prácticos del Módulo 2.",
+      "objetivos": ["Confirmar aplicación práctica de conceptos"],
+      "tipo": "quiz"
     }},
     {{
-      "orden": 9,
+      "orden": 10,
       "modulo_numero": 3,
       "modulo_titulo": "Módulo 3: Proyecto y Evaluación Integral",
       "modulo_descripcion": "Consolida tus habilidades y demuestra tu maestría",
@@ -176,7 +164,7 @@ DEBES envolver tu respuesta completa en un bloque de código markdown de la sigu
       "tipo": "lesson"
     }},
     {{
-      "orden": 10,
+      "orden": 11,
       "modulo_numero": 3,
       "modulo_titulo": "Módulo 3: Proyecto y Evaluación Integral",
       "modulo_descripcion": "Consolida tus habilidades y demuestra tu maestría",
@@ -190,20 +178,22 @@ DEBES envolver tu respuesta completa en un bloque de código markdown de la sigu
 }}
 
 **Reglas pedagógicas obligatorias para la construcción del temario:**
-- **ORGANIZACIÓN EN MÓDULOS (UNIDADES):** La ruta DEBE estructurarse en **3 a 4 Módulos temáticos**.
-  * Cada módulo debe tener un `modulo_numero` (1, 2, 3 o 4), un `modulo_titulo` temático descriptivo (ej: "Módulo 1: Fundamentos y Sintaxis", "Módulo 2: Estructuras y Lógica", "Módulo 3: Modularidad y APIs", "Módulo 4: Proyecto y Maestría") y un `modulo_descripcion` breve.
+- **ORGANIZACIÓN EN MÓDULOS (UNIDADES):** La ruta DEBE estructurarse en **{modulos_rango} Módulos temáticos** acordes al nivel **{nivel}**.
+  * Cada módulo debe tener un `modulo_numero` correlativo (1, 2, 3...), un `modulo_titulo` temático descriptivo (ej: "Módulo 1: Fundamentos...", "Módulo 2: ...") y un `modulo_descripcion` breve.
 - **PROFUNDIDAD Y CANTIDAD DE CASILLAS:**
-  * Cada módulo debe contener entre **4 y 5 lecciones/casillas**.
-  * En total la ruta completa DEBE tener entre **14 y 18 lecciones/casillas** correlativas (del orden 1 hasta 16-18).
+  * Cada módulo debe contener entre **{lecciones_por_modulo} lecciones/casillas**.
+  * En total la ruta completa DEBE tener entre **{total_rango} lecciones/casillas** correlativas (con `orden` desde 1 hasta el total final). ¡No recortes el temario por debajo de este mínimo!
+- **ENFOQUE SEGÚN NIVEL ({nivel}):**
+  * {enfoque_nivel}
 - **BALANCE DE ACTIVIDADES POR MÓDULO:**
-  * Cada módulo debe alternar entre lecciones teóricas concisas (`"tipo": "lesson"`) y minijuegos interactivos de práctica (`"tipo": "minijuego"`).
-  * Incluye al menos 1 o 2 minijuegos por módulo.
+  * Cada módulo debe incluir 2 a 3 lecciones teóricas (`"tipo": "lesson"`), 1 minijuego interactivo de práctica (`"tipo": "minijuego"`) y cerrar con su evaluación.
   * Alterna entre los 4 tipos de minijuego (EMPAREJAR, VERDADERO_FALSO, RELLENAR, ORDENAR).
-  * Los `datos_minijuego` DEBEN tener contenido real, técnico y específico del tema solicitado (nunca pongas texto genérico).
-- **CIERRE DEL CURSO:**
+  * NO incluyas el campo `datos_minijuego` en este JSON (los ejercicios interactivos se generan bajo demanda al abrir cada nodo para mantener el temario ligero y profundo).
+- **CIERRE DE CADA MÓDULO (`quiz` y `boss`):**
+  * Todos los módulos intermedios (del Módulo 1 al penúltimo módulo) DEBEN terminar con un nodo `"tipo": "quiz"` (Evaluación parcial del módulo).
   * La última casilla del último módulo debe ser SIEMPRE `"tipo": "boss"` (Examen Final de Maestría).
 - **PROGRESIÓN:**
-  * Las lecciones deben ir de menor a mayor complejidad progresivamente.
+  * Las lecciones deben ir de menor a mayor complejidad progresivamente sin repetir temas.
   * Adapta los contenidos al perfil del usuario.
 
 **Perfil del estudiante para quien debes generar la ruta:**
@@ -234,7 +224,7 @@ El JSON debe tener la siguiente estructura exacta:
 ```json
 {{
   "teoria": "El texto detallado de la lección. Debe estar formateado con Markdown (usa ### para subtítulos, **negritas** para conceptos clave, viñetas, etc.). Explica el tema de forma clara, didáctica y adaptada al nivel. Debe ser lo suficientemente extenso para ser una clase completa (aprox 500-1000 palabras).",
-  "video_url": "Una URL real de un video de YouTube relevante al tema. Por ejemplo: https://www.youtube.com/watch?v=XXXXXXX. Si no puedes buscar videos reales, proporciona un link a un canal educativo conocido sobre el tema (ej. freeCodeCamp, CrashCourse, etc).",
+  "video_search_query": "Consulta específica y precisa para buscar en YouTube un video explicativo en español sobre este subtema concreto (5 a 10 palabras, sin URLs; ej: 'FastAPI inyeccion de dependencias Depends tutorial español').",
   "recursos_extra": [
     {{
       "tipo": "articulo|libro|herramienta|documentacion",
@@ -292,4 +282,70 @@ IMPORTANTE:
 2. `respuesta_correcta` debe ser un entero entre 0 y 3 correspondiente al índice de la opción correcta en `opciones`.
 3. Varía la posición de la respuesta correcta entre las preguntas (no pongas todas en índice 0).
 4. Las preguntas deben ser técnicas, precisas y directamente relacionadas con "{tema_ruta}" y "{titulo_leccion}".
+""".strip()
+
+
+MINIJUEGO_GENERATION_PROMPT = r"""
+Eres un diseñador instruccional experto creando una práctica interactiva gamificada en español.
+
+**Contexto de la actividad:**
+- Curso/Ruta: {tema_ruta}
+- Módulo: {modulo_titulo}
+- Título de la actividad: {titulo_leccion}
+- Nivel del curso: {nivel}
+- Dificultad: {dificultad}
+- Resumen / objetivos: {resumen}
+- Tipo de minijuego obligatorio: {tipo_minijuego}
+
+**Formato JSON estricto requerido para `{tipo_minijuego}`:**
+{esquema_json}
+
+**Reglas obligatorias:**
+1. Responde ÚNICAMENTE con el JSON válido (sin texto adicional fuera del JSON).
+2. Todo el contenido debe ser 100% técnico, real y específico de "{tema_ruta}" y "{titulo_leccion}" (prohibido contenido genérico o de relleno).
+3. Adapta la complejidad al nivel "{nivel}" y dificultad "{dificultad}".
+""".strip()
+
+
+EXPANDIR_RUTA_PROMPT = r"""
+Eres un diseñador instruccional experto ampliando un curso existente con un nuevo módulo de profundización.
+
+**Contexto de la ruta actual:**
+- Curso/Ruta: {tema_ruta}
+- Nivel del curso: {nivel}
+- Número del nuevo módulo a crear: {siguiente_modulo_num}
+- Orden numérico inicial para la primera casilla: {orden_inicial}
+- Enfoque o subtema solicitado por el estudiante: {enfoque_usuario}
+
+**Lecciones que YA existen en la ruta (PROHIBIDO repetirlas):**
+{temario_actual}
+
+**Instrucciones:**
+Genera exactamente **1 nuevo módulo temático** compuesto por **4 a 5 casillas correlativas** (empezando en `orden: {orden_inicial}`):
+- 2 a 3 lecciones teóricas (`"tipo": "lesson"`).
+- 1 minijuego de práctica (`"tipo": "minijuego"`, con `"tipo_minijuego": "EMPAREJAR" | "VERDADERO_FALSO" | "RELLENAR" | "ORDENAR"`, SIN incluir `datos_minijuego`).
+- 1 evaluación de cierre del módulo (`"tipo": "quiz"`).
+
+Devuelve ÚNICAMENTE un JSON válido con esta estructura exacta:
+{{
+  "modulo_numero": {siguiente_modulo_num},
+  "modulo_titulo": "Módulo {siguiente_modulo_num}: Título descriptivo del nuevo módulo",
+  "modulo_descripcion": "Breve descripción de lo que dominará el estudiante en este módulo",
+  "lecciones": [
+    {{
+      "orden": {orden_inicial},
+      "titulo": "{siguiente_modulo_num}.1 Título concreto de la lección",
+      "dificultad": "{nivel}",
+      "resumen": "Resumen claro y técnico de la lección.",
+      "objetivos": ["Objetivo medible 1", "Objetivo medible 2"],
+      "tipo": "lesson"
+    }}
+  ]
+}}
+
+IMPORTANTE:
+1. Responde SOLO con el JSON válido (sin texto fuera del JSON).
+2. No repitas ningún tema de la lista de lecciones existentes.
+3. Si el estudiante especificó un enfoque concreto, enfoca todo el módulo en ese subtema; si dice "Siguiente nivel lógico", avanza hacia temas más profundos o casos reales de "{tema_ruta}".
+4. NO incluyas `datos_minijuego`.
 """.strip()

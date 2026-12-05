@@ -140,6 +140,31 @@ async def crear_ruta(
 ):
     return await services.generar_ruta(db, current_user.id, ruta_in)
 
+@router.post("/rutas/preview", response_model=schemas.RutaPreviewResponse)
+async def previsualizar_ruta(
+    ruta_in: schemas.RutaAprendizajeCreate,
+    current_user: Usuario = Depends(get_current_user)
+):
+    return await services.previsualizar_ruta(ruta_in)
+
+@router.post("/rutas/confirmar", response_model=schemas.RutaAprendizajeResponse)
+async def confirmar_ruta(
+    ruta_confirm: schemas.RutaConfirmarCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user)
+):
+    return await services.confirmar_ruta(db, current_user.id, ruta_confirm)
+
+@router.post("/rutas/{ruta_id}/expandir", response_model=schemas.ExpandirRutaResponse)
+async def expandir_ruta(
+    ruta_id: UUID,
+    req: schemas.ExpandirRutaRequest | None = None,
+    db: AsyncSession = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user)
+):
+    enfoque = req.enfoque if req else None
+    return await services.expandir_ruta(db, ruta_id, current_user.id, enfoque=enfoque)
+
 @router.get("/lecciones/{leccion_id}", response_model=schemas.LeccionResponse)
 async def obtener_leccion(
     leccion_id: UUID,
@@ -163,6 +188,14 @@ async def obtener_o_generar_examen_endpoint(
     current_user: Usuario = Depends(get_current_user)
 ):
     return await services.obtener_o_generar_examen_leccion(db, leccion_id, current_user.id)
+
+@router.post("/lecciones/{leccion_id}/minijuego", response_model=schemas.MinijuegoLeccionResponse)
+async def obtener_o_generar_minijuego_endpoint(
+    leccion_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user)
+):
+    return await services.obtener_o_generar_minijuego_leccion(db, leccion_id, current_user.id)
 
 @router.post("/lecciones/{leccion_id}/tutor", response_model=schemas.MensajeTutorResponse)
 async def chatear_con_tutor(
