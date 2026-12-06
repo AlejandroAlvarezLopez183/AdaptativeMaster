@@ -22,7 +22,7 @@ def extraer_youtube_id(url: str | None) -> str | None:
     return match.group(1) if match else None
 
 
-def _buscar_metadatos_sync(query: str, max_results: int = 8) -> list[dict]:
+def _buscar_metadatos_sync(query: str, max_results: int = 5) -> list[dict]:
     """Ejecuta búsqueda plana (solo metadatos, sin descargas) en YouTube con yt-dlp."""
     try:
         import yt_dlp
@@ -36,7 +36,7 @@ def _buscar_metadatos_sync(query: str, max_results: int = 8) -> list[dict]:
         "extract_flat": True,
         "skip_download": True,
         "ignoreerrors": True,
-        "socket_timeout": 10,
+        "socket_timeout": 8,
     }
 
     try:
@@ -54,7 +54,7 @@ def _buscar_metadatos_sync(query: str, max_results: int = 8) -> list[dict]:
 async def buscar_video_youtube_unico(
     query: str,
     urls_usadas: Iterable[str] | None = None,
-    max_results: int = 8,
+    max_results: int = 5,
 ) -> dict[str, str] | None:
     """
     Busca en YouTube usando `query` y retorna el primer video real que:

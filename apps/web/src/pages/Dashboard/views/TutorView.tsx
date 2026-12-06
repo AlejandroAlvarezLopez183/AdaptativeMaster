@@ -16,6 +16,7 @@ interface TutorViewProps {
   leccionId?: string | null;
   onSelectRuta?: (id: string | null) => void;
   onSelectLeccion?: (id: string | null) => void;
+  onBackToLesson?: () => void;
 }
 
 function parseUtcDate(iso: string): Date {
@@ -62,6 +63,7 @@ export function TutorView({
   leccionId,
   onSelectRuta,
   onSelectLeccion,
+  onBackToLesson,
 }: TutorViewProps) {
   const [mensajes, setMensajes] = useState<TutorChatResponse[]>([]);
   const [conversaciones, setConversaciones] = useState<TutorConversacionResumen[]>([]);
@@ -941,6 +943,30 @@ export function TutorView({
             flexWrap: "wrap",
           }}
         >
+          {/* Botón volver a la lección de origen si vino desde LeccionContenidoView */}
+          {onBackToLesson && (
+            <button
+              type="button"
+              onClick={onBackToLesson}
+              style={{
+                background: "#FFFFFF",
+                border: "1px solid #CBD5E1",
+                color: "#334155",
+                borderRadius: 8,
+                padding: "8px 12px",
+                cursor: "pointer",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                fontSize: 12.5,
+                fontWeight: 600,
+                flexShrink: 0,
+              }}
+            >
+              ← Volver a la lección
+            </button>
+          )}
+
           {/* Botón mostrar/ocultar historial */}
           <button
             onClick={() => setSidebarOpen((prev) => !prev)}

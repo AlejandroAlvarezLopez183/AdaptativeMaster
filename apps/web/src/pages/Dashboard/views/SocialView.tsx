@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   BusquedaSesionesResponse,
   CompaneroSugerido,
+  ResumenSesionResponse,
   SesionDetalleResponse,
   SesionListItem,
   sesionesClient,
 } from "@adaptativemaster/shared";
 import { SocialLobby } from "./Social/SocialLobby";
 import { SalaEnVivo } from "./Social/SalaEnVivo";
+import { ResumenSesionModal } from "./Social/ResumenSesionModal";
 
 interface SocialViewProps {
   user?: any;
@@ -15,6 +18,8 @@ interface SocialViewProps {
 
 export function SocialView({ user }: SocialViewProps) {
   const token = localStorage.getItem("token") || "";
+  const [searchParams, setSearchParams] = useSearchParams();
+  const salaCodigoUrl = searchParams.get("sala");
 
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
@@ -28,8 +33,9 @@ export function SocialView({ user }: SocialViewProps) {
   const [creandoSala, setCreandoSala] = useState(false);
   const [uniendoseSala, setUniendoseSala] = useState(false);
 
-  // Sala activa (si existe, renderiza SalaEnVivo)
+  // Sala activa y modal de resumen IA
   const [salaActual, setSalaActual] = useState<SesionDetalleResponse | null>(null);
+  const [resumenModal, setResumenModal] = useState<ResumenSesionResponse | null>(null);
 
   const cargarDatosLobby = async () => {
     setLoading(true);
@@ -55,6 +61,41 @@ export function SocialView({ user }: SocialViewProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Sincronizar sala activa con ?sala=CODIGO (soporte para F5 y botón Atrás del navegador)
+  useEffect(() => {
+    if (!salaCodigoUrl) {
+      if (salaActual) setSalaActual(null);
+      return;
+    }
+    if (salaActual?.codigo_invitacion === salaCodigoUrl) return;
+
+    let cancelled = false;
+    setLoading(true);
+    sesionesClient
+      .unirsePorCodigo(token, salaCodigoUrl)
+      .then((sala) => {
+        if (!cancelled) setSalaActual(sala);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSearchParams({}, { replace: true });
+          setErrorMsg("La sala ya no está disponible o fue finalizada.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [salaCodigoUrl]);
+
+  const abrirSala = (sala: SesionDetalleResponse) => {
+    setSalaActual(sala);
+    setSearchParams({ sala: sala.codigo_invitacion });
+  };
+
   const handleCrearSala = async (tema: string) => {
     setCreandoSala(true);
     setErrorMsg("");
@@ -62,7 +103,7 @@ export function SocialView({ user }: SocialViewProps) {
     try {
       const nuevaSala = await sesionesClient.crearSala(token, tema);
       setSalaNotice("");
-      setSalaActual(nuevaSala);
+      abrirSala(nuevaSala);
     } catch (err: any) {
       setErrorMsg(err.message || "Error al crear la sala de estudio.");
     } finally {
@@ -77,7 +118,7 @@ export function SocialView({ user }: SocialViewProps) {
     try {
       const sala = await sesionesClient.unirsePorCodigo(token, codigo);
       setSalaNotice("");
-      setSalaActual(sala);
+      abrirSala(sala);
     } catch (err: any) {
       setErrorMsg(err.message || "No se pudo acceder a la sala con ese código.");
     } finally {
@@ -92,7 +133,7 @@ export function SocialView({ user }: SocialViewProps) {
     try {
       const sala = await sesionesClient.unirsePorCodigo(token, codigo);
       setSalaNotice("");
-      setSalaActual(sala);
+      abrirSala(sala);
     } catch (err: any) {
       setErrorMsg(err.message || "Error al entrar a la sala.");
     } finally {
@@ -103,12 +144,21 @@ export function SocialView({ user }: SocialViewProps) {
   const handleFinalizarSalaDesdeLobby = async (sesionId: string) => {
     setErrorMsg("");
     try {
-      await sesionesClient.finalizarSala(token, sesionId);
-      setNoticeMsg("Sala finalizada correctamente.");
+      const resumen = await sesionesClient.finalizarSala(token, sesionId);
+      setResumenModal(resumen);
       await cargarDatosLobby();
-      setTimeout(() => setNoticeMsg(""), 4000);
     } catch (err: any) {
       setErrorMsg(err.message || "No se pudo finalizar la sala.");
+    }
+  };
+
+  const handleVerResumenSesion = async (sesionId: string) => {
+    setErrorMsg("");
+    try {
+      const resumen = await sesionesClient.getResumenSala(token, sesionId);
+      setResumenModal(resumen);
+    } catch (err: any) {
+      setErrorMsg(err.message || "No se pudo cargar el resumen de la sesión.");
     }
   };
 
@@ -128,7 +178,7 @@ export function SocialView({ user }: SocialViewProps) {
           `Comparte el código ${nuevaSala.codigo_invitacion} con ${companero.nombre} para que se una.`
         );
       }
-      setSalaActual(nuevaSala);
+      abrirSala(nuevaSala);
     } catch (err: any) {
       setErrorMsg(err.message || "No se pudo crear la sala de invitación.");
     } finally {
@@ -136,9 +186,12 @@ export function SocialView({ user }: SocialViewProps) {
     }
   };
 
-  const handleSalirDeSala = (mensajeAviso?: string) => {
+  const handleSalirDeSala = (mensajeAviso?: string, resumen?: ResumenSesionResponse) => {
     setSalaActual(null);
-    if (mensajeAviso) {
+    setSearchParams({}, { replace: true });
+    if (resumen) {
+      setResumenModal(resumen);
+    } else if (mensajeAviso) {
       setNoticeMsg(mensajeAviso);
       setTimeout(() => setNoticeMsg(""), 5000);
     }
@@ -158,22 +211,31 @@ export function SocialView({ user }: SocialViewProps) {
   }
 
   return (
-    <SocialLobby
-      user={user}
-      loading={loading}
-      errorMsg={errorMsg}
-      noticeMsg={noticeMsg}
-      matchmaking={matchmaking}
-      salasPublicas={salasPublicas}
-      misSesiones={misSesiones}
-      creandoSala={creandoSala}
-      uniendoseSala={uniendoseSala}
-      onRefresh={cargarDatosLobby}
-      onCrearSala={handleCrearSala}
-      onUnirsePorCodigo={handleUnirsePorCodigo}
-      onEntrarASala={handleEntrarASala}
-      onFinalizarSalaDesdeLobby={handleFinalizarSalaDesdeLobby}
-      onInvitarCompanero={handleInvitarCompanero}
-    />
+    <>
+      <SocialLobby
+        user={user}
+        loading={loading}
+        errorMsg={errorMsg}
+        noticeMsg={noticeMsg}
+        matchmaking={matchmaking}
+        salasPublicas={salasPublicas}
+        misSesiones={misSesiones}
+        creandoSala={creandoSala}
+        uniendoseSala={uniendoseSala}
+        onRefresh={cargarDatosLobby}
+        onCrearSala={handleCrearSala}
+        onUnirsePorCodigo={handleUnirsePorCodigo}
+        onEntrarASala={handleEntrarASala}
+        onFinalizarSalaDesdeLobby={handleFinalizarSalaDesdeLobby}
+        onVerResumenSesion={handleVerResumenSesion}
+        onInvitarCompanero={handleInvitarCompanero}
+      />
+      {resumenModal && (
+        <ResumenSesionModal
+          resumen={resumenModal}
+          onClose={() => setResumenModal(null)}
+        />
+      )}
+    </>
   );
 }

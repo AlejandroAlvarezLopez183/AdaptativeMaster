@@ -232,6 +232,7 @@ export interface MensajeSesionResponse {
   usuario_nombre: string;
   text: string;
   enviado_en: string;
+  es_tutor_ia?: boolean;
 }
 
 export interface SesionDetalleResponse {
@@ -267,4 +268,13 @@ export interface RetoPregunta {
 export interface RetoColaborativoResponse {
   tema: string;
   preguntas: RetoPregunta[];
+}
+
+export interface ResumenSesionResponse {
+  sesion_id: string;
+  tema: string;
+  estado: string;
+  resumen: string;
+  xp_otorgado: number;
+  creada_en: string;
 }

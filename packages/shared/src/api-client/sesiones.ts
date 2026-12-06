@@ -5,7 +5,8 @@ import {
   SesionDetalleResponse, 
   SesionListItem, 
   MensajeSesionResponse,
-  RetoColaborativoResponse
+  RetoColaborativoResponse,
+  ResumenSesionResponse
 } from '../types/api';
 
 export const sesionesClient = {
@@ -77,8 +78,13 @@ export const sesionesClient = {
     }),
 
   finalizarSala: (token: string, sesionId: string) =>
-    apiFetch<{ status: string; message: string }>(`/sesiones/${sesionId}/finalizar`, {
+    apiFetch<ResumenSesionResponse>(`/sesiones/${sesionId}/finalizar`, {
       method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    }),
+
+  getResumenSala: (token: string, sesionId: string) =>
+    apiFetch<ResumenSesionResponse>(`/sesiones/${sesionId}/resumen`, {
       headers: { Authorization: `Bearer ${token}` }
     })
 };

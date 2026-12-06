@@ -20,6 +20,7 @@ interface SocialLobbyProps {
   onUnirsePorCodigo: (codigo: string) => Promise<void>;
   onEntrarASala: (codigo: string) => Promise<void>;
   onFinalizarSalaDesdeLobby: (sesionId: string) => Promise<void>;
+  onVerResumenSesion: (sesionId: string) => Promise<void>;
   onInvitarCompanero: (companero: CompaneroSugerido) => Promise<void>;
 }
 
@@ -38,6 +39,7 @@ export function SocialLobby({
   onUnirsePorCodigo,
   onEntrarASala,
   onFinalizarSalaDesdeLobby,
+  onVerResumenSesion,
   onInvitarCompanero,
 }: SocialLobbyProps) {
   const [lobbyTab, setLobbyTab] = useState<"salas" | "mis_sesiones" | "companeros">("salas");
@@ -47,6 +49,7 @@ export function SocialLobby({
   const [showCrearModal, setShowCrearModal] = useState(false);
   const [temaNuevo, setTemaNuevo] = useState("");
   const [finalizandoId, setFinalizandoId] = useState<string | null>(null);
+  const [confirmFinalizarId, setConfirmFinalizarId] = useState<string | null>(null);
 
   const sesionActivaPropia = misSesiones.find((s) => s.estado === "activa");
   const companeros = matchmaking?.companeros_sugeridos || [];
@@ -81,7 +84,14 @@ export function SocialLobby({
     setCodigoUnirse("");
   };
 
-  const handleFinalizarClick = async (sesionId: string) => {
+  const handleFinalizarClick = (sesionId: string) => {
+    setConfirmFinalizarId(sesionId);
+  };
+
+  const ejecutarFinalizarSala = async () => {
+    if (!confirmFinalizarId) return;
+    const sesionId = confirmFinalizarId;
+    setConfirmFinalizarId(null);
     setFinalizandoId(sesionId);
     try {
       await onFinalizarSalaDesdeLobby(sesionId);
@@ -651,7 +661,7 @@ export function SocialLobby({
                       </div>
                     </div>
 
-                    {estaActiva && (
+                    {estaActiva ? (
                       <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
                         <button
                           onClick={() => onEntrarASala(s.codigo_invitacion)}
@@ -688,6 +698,24 @@ export function SocialLobby({
                           </button>
                         )}
                       </div>
+                    ) : (
+                      <button
+                        onClick={() => onVerResumenSesion(s.id)}
+                        style={{
+                          marginTop: 4,
+                          background: "#EFF6FF",
+                          color: "#1D4ED8",
+                          border: "1px solid #BFDBFE",
+                          borderRadius: 7,
+                          padding: "8px 12px",
+                          fontSize: 12.5,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          alignSelf: "flex-start",
+                        }}
+                      >
+                        Ver resumen
+                      </button>
                     )}
                   </div>
                 );
@@ -919,6 +947,78 @@ export function SocialLobby({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de confirmación antes de finalizar sala desde el lobby */}
+      {confirmFinalizarId && (
+        <div
+          onClick={() => setConfirmFinalizarId(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.55)",
+            backdropFilter: "blur(3px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 9999,
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: "#FFFFFF",
+              borderRadius: 14,
+              border: "1px solid #E2E8F0",
+              maxWidth: 420,
+              width: "100%",
+              padding: "22px 24px",
+              boxShadow: "0 20px 40px rgba(15, 23, 42, 0.2)",
+            }}
+          >
+            <h3 style={{ margin: "0 0 8px", fontSize: 17, fontWeight: 700, color: "#0F172A" }}>
+              ¿Finalizar esta sala de estudio?
+            </h3>
+            <p style={{ margin: "0 0 18px", fontSize: 13.5, color: "#475569", lineHeight: 1.55 }}>
+              Se cerrará la sala para todos los participantes conectados, se generará el resumen automático con IA y se otorgará +35 XP al equipo.
+            </p>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+              <button
+                type="button"
+                onClick={() => setConfirmFinalizarId(null)}
+                style={{
+                  background: "#FFFFFF",
+                  border: "1px solid #CBD5E1",
+                  color: "#475569",
+                  borderRadius: 8,
+                  padding: "8px 16px",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={ejecutarFinalizarSala}
+                style={{
+                  background: "#DC2626",
+                  border: "none",
+                  color: "#FFFFFF",
+                  borderRadius: 8,
+                  padding: "8px 16px",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                Sí, finalizar sala
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -96,6 +96,18 @@ async def marcar_desconexion_participante(
         participante.conectado = False
         await db.commit()
 
+
+async def eliminar_participante(
+    db: AsyncSession,
+    sesion_id: UUID,
+    usuario_id: UUID
+) -> None:
+    """Elimina definitivamente la membresía del usuario en la sala."""
+    participante = await obtener_participante(db, sesion_id, usuario_id)
+    if participante:
+        await db.delete(participante)
+        await db.commit()
+
 async def listar_participantes(
     db: AsyncSession, 
     sesion_id: UUID

@@ -1,6 +1,14 @@
 import React from "react";
 import { RetoPregunta } from "@adaptativemaster/shared";
 
+export interface DueloPuntaje {
+  user_id: string;
+  nombre: string;
+  puntos: number;
+  aciertos: number;
+  ultima_ronda_ok?: boolean;
+}
+
 interface RetoColaborativoPanelProps {
   temaSala: string;
   retos: RetoPregunta[];
@@ -10,9 +18,128 @@ interface RetoColaborativoPanelProps {
   retoFinalizado: boolean;
   aciertosEquipo: number;
   generandoReto: boolean;
+  modoReto: "equipo" | "duelo";
+  puntajesDuelo: DueloPuntaje[];
+  respondieronCount: number;
+  totalParticipantes: number;
+  currentUserId?: string;
+  onCambiarModo: (modo: "equipo" | "duelo") => void;
   onGenerarReto: () => void;
   onResponder: (idx: number) => void;
   onSiguiente: () => void;
+}
+
+function TablaPosicionesDuelo({
+  puntajes,
+  currentUserId,
+  titulo,
+}: {
+  puntajes: DueloPuntaje[];
+  currentUserId?: string;
+  titulo: string;
+}) {
+  const ordenados = [...puntajes].sort(
+    (a, b) => b.puntos - a.puntos || b.aciertos - a.aciertos
+  );
+
+  return (
+    <div
+      style={{
+        background: "#F8FAFC",
+        border: "1px solid #E2E8F0",
+        borderRadius: 10,
+        padding: "12px 14px",
+        width: "100%",
+        textAlign: "left",
+      }}
+    >
+      <div
+        style={{
+          fontSize: 12,
+          fontWeight: 700,
+          color: "#334155",
+          textTransform: "uppercase",
+          letterSpacing: "0.04em",
+          marginBottom: 8,
+        }}
+      >
+        {titulo}
+      </div>
+      {ordenados.length === 0 ? (
+        <p style={{ margin: 0, fontSize: 12.5, color: "#64748B" }}>
+          Aún no hay respuestas registradas en este duelo.
+        </p>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          {ordenados.map((item, idx) => {
+            const esYo = currentUserId && item.user_id === currentUserId;
+            return (
+              <div
+                key={item.user_id}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  padding: "7px 10px",
+                  borderRadius: 8,
+                  background: esYo ? "#EFF6FF" : "#FFFFFF",
+                  border: `1px solid ${esYo ? "#BFDBFE" : "#E2E8F0"}`,
+                  fontSize: 13,
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span
+                    style={{
+                      minWidth: 24,
+                      fontWeight: 800,
+                      color: idx === 0 ? "#1D4ED8" : "#64748B",
+                      fontSize: 12,
+                    }}
+                  >
+                    #{idx + 1}
+                  </span>
+                  <span style={{ fontWeight: esYo ? 700 : 600, color: "#0F172A" }}>
+                    {item.nombre}
+                    {esYo ? " (Tú)" : ""}
+                  </span>
+                  {typeof item.ultima_ronda_ok === "boolean" && (
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 700,
+                        padding: "1px 6px",
+                        borderRadius: 6,
+                        background: item.ultima_ronda_ok ? "#ECFDF5" : "#FEF2F2",
+                        color: item.ultima_ronda_ok ? "#059669" : "#DC2626",
+                      }}
+                    >
+                      {item.ultima_ronda_ok ? "Acertó" : "Falló"}
+                    </span>
+                  )}
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <span style={{ fontSize: 12, color: "#64748B" }}>
+                    {item.aciertos} {item.aciertos === 1 ? "acierto" : "aciertos"}
+                  </span>
+                  <span
+                    style={{
+                      fontWeight: 800,
+                      color: "#0F172A",
+                      fontSize: 13,
+                      minWidth: 58,
+                      textAlign: "right",
+                    }}
+                  >
+                    {item.puntos} pts
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function RetoColaborativoPanel({
@@ -24,10 +151,64 @@ export function RetoColaborativoPanel({
   retoFinalizado,
   aciertosEquipo,
   generandoReto,
+  modoReto,
+  puntajesDuelo,
+  respondieronCount,
+  totalParticipantes,
+  currentUserId,
+  onCambiarModo,
   onGenerarReto,
   onResponder,
   onSiguiente,
 }: RetoColaborativoPanelProps) {
+  const renderSelectorModo = () => (
+    <div
+      style={{
+        display: "inline-flex",
+        background: "#F1F5F9",
+        border: "1px solid #E2E8F0",
+        borderRadius: 8,
+        padding: 3,
+        gap: 2,
+      }}
+    >
+      <button
+        type="button"
+        onClick={() => modoReto !== "equipo" && onCambiarModo("equipo")}
+        style={{
+          background: modoReto === "equipo" ? "#FFFFFF" : "transparent",
+          color: modoReto === "equipo" ? "#0F172A" : "#64748B",
+          border: "none",
+          borderRadius: 6,
+          padding: "5px 11px",
+          fontSize: 12,
+          fontWeight: 700,
+          cursor: "pointer",
+          boxShadow: modoReto === "equipo" ? "0 1px 2px rgba(0,0,0,0.06)" : "none",
+        }}
+      >
+        Modo Equipo
+      </button>
+      <button
+        type="button"
+        onClick={() => modoReto !== "duelo" && onCambiarModo("duelo")}
+        style={{
+          background: modoReto === "duelo" ? "#FFFFFF" : "transparent",
+          color: modoReto === "duelo" ? "#2563EB" : "#64748B",
+          border: "none",
+          borderRadius: 6,
+          padding: "5px 11px",
+          fontSize: 12,
+          fontWeight: 700,
+          cursor: "pointer",
+          boxShadow: modoReto === "duelo" ? "0 1px 2px rgba(0,0,0,0.06)" : "none",
+        }}
+      >
+        Modo Duelo
+      </button>
+    </div>
+  );
+
   if (retos.length === 0) {
     return (
       <div
@@ -37,11 +218,13 @@ export function RetoColaborativoPanel({
           alignItems: "center",
           justifyContent: "center",
           textAlign: "center",
-          padding: "40px 20px",
+          padding: "32px 20px",
           height: "100%",
           gap: 14,
         }}
       >
+        {renderSelectorModo()}
+
         <div
           style={{
             width: 52,
@@ -53,16 +236,19 @@ export function RetoColaborativoPanel({
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            fontSize: 22,
+            fontSize: 15,
+            fontWeight: 800,
           }}
         >
-          ✨
+          IA
         </div>
         <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "#0F172A" }}>
           Reto IA sobre "{temaSala}"
         </h3>
-        <p style={{ margin: 0, fontSize: 13.5, color: "#64748B", maxWidth: 420, lineHeight: 1.55 }}>
-          Genera un set de 5 preguntas técnicas adaptadas al tema real de esta sala. Todos los participantes conectados recibirán el mismo reto sincronizado.
+        <p style={{ margin: 0, fontSize: 13.5, color: "#64748B", maxWidth: 430, lineHeight: 1.55 }}>
+          {modoReto === "duelo"
+            ? "En Modo Duelo cada participante responde por su cuenta y suma puntos por acierto y rapidez (+120 pts al primer acierto de la ronda, +100 pts al resto)."
+            : "Genera un set de 5 preguntas técnicas adaptadas al tema real de esta sala. Todos los participantes conectados recibirán el mismo reto sincronizado."}
         </p>
         <button
           onClick={onGenerarReto}
@@ -80,7 +266,7 @@ export function RetoColaborativoPanel({
             boxShadow: "0 2px 6px rgba(37,99,235,0.22)",
           }}
         >
-          {generandoReto ? "Generando preguntas con IA..." : "✨ Generar reto con IA"}
+          {generandoReto ? "Generando preguntas con IA..." : "Generar reto con IA"}
         </button>
       </div>
     );
@@ -96,42 +282,57 @@ export function RetoColaborativoPanel({
           alignItems: "center",
           justifyContent: "center",
           textAlign: "center",
-          padding: "36px 20px",
+          padding: "24px 16px",
           height: "100%",
           gap: 14,
         }}
       >
+        {renderSelectorModo()}
+
         <div
           style={{
-            width: 56,
-            height: 56,
+            width: 52,
+            height: 52,
             borderRadius: "50%",
-            background: porcentaje >= 60 ? "#ECFDF5" : "#FEF3C7",
-            color: porcentaje >= 60 ? "#059669" : "#B45309",
+            background: modoReto === "duelo" || porcentaje >= 60 ? "#ECFDF5" : "#FEF3C7",
+            color: modoReto === "duelo" || porcentaje >= 60 ? "#059669" : "#B45309",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            fontSize: 24,
+            fontSize: 22,
             fontWeight: 800,
           }}
         >
-          {porcentaje >= 60 ? "✓" : "!"}
+          {modoReto === "duelo" || porcentaje >= 60 ? "✓" : "!"}
         </div>
-        <h3 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: "#0F172A" }}>
-          ¡Reto grupal completado!
+
+        <h3 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: "#0F172A" }}>
+          {modoReto === "duelo" ? "Duelo completado" : "Reto grupal completado"}
         </h3>
-        <p style={{ margin: 0, fontSize: 14.5, color: "#475569" }}>
-          El equipo logró{" "}
-          <strong style={{ color: "#0F172A" }}>
-            {aciertosEquipo} de {retos.length}
-          </strong>{" "}
-          aciertos ({porcentaje}%) sobre <strong>{temaSala}</strong>.
-        </p>
+
+        {modoReto === "duelo" ? (
+          <div style={{ width: "100%", maxWidth: 460 }}>
+            <TablaPosicionesDuelo
+              puntajes={puntajesDuelo}
+              currentUserId={currentUserId}
+              titulo="Tabla de posiciones final"
+            />
+          </div>
+        ) : (
+          <p style={{ margin: 0, fontSize: 14.5, color: "#475569" }}>
+            El equipo logró{" "}
+            <strong style={{ color: "#0F172A" }}>
+              {aciertosEquipo} de {retos.length}
+            </strong>{" "}
+            aciertos ({porcentaje}%) sobre <strong>{temaSala}</strong>.
+          </p>
+        )}
+
         <button
           onClick={onGenerarReto}
           disabled={generandoReto}
           style={{
-            marginTop: 8,
+            marginTop: 6,
             background: "#2563EB",
             color: "#FFFFFF",
             border: "none",
@@ -153,18 +354,19 @@ export function RetoColaborativoPanel({
 
   return (
     <div>
-      {/* Barra superior y progreso */}
+      {/* Barra superior: modo, pregunta, estado y botón nuevo reto */}
       <div
         style={{
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          marginBottom: 10,
+          marginBottom: 12,
           flexWrap: "wrap",
           gap: 8,
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          {renderSelectorModo()}
           <span
             style={{
               fontSize: 12,
@@ -176,19 +378,35 @@ export function RetoColaborativoPanel({
           >
             Pregunta {indiceReto + 1} de {retos.length}
           </span>
-          <span
-            style={{
-              fontSize: 11.5,
-              fontWeight: 700,
-              color: "#059669",
-              background: "#ECFDF5",
-              border: "1px solid #A7F3D0",
-              padding: "2px 8px",
-              borderRadius: 10,
-            }}
-          >
-            Aciertos: {aciertosEquipo}
-          </span>
+          {modoReto === "duelo" ? (
+            <span
+              style={{
+                fontSize: 11.5,
+                fontWeight: 700,
+                color: "#1D4ED8",
+                background: "#EFF6FF",
+                border: "1px solid #BFDBFE",
+                padding: "2px 8px",
+                borderRadius: 10,
+              }}
+            >
+              Respondieron: {respondieronCount}/{Math.max(1, totalParticipantes)}
+            </span>
+          ) : (
+            <span
+              style={{
+                fontSize: 11.5,
+                fontWeight: 700,
+                color: "#059669",
+                background: "#ECFDF5",
+                border: "1px solid #A7F3D0",
+                padding: "2px 8px",
+                borderRadius: 10,
+              }}
+            >
+              Aciertos: {aciertosEquipo}
+            </span>
+          )}
         </div>
         <button
           onClick={onGenerarReto}
@@ -305,7 +523,7 @@ export function RetoColaborativoPanel({
         })}
       </div>
 
-      {/* Explicación + Botón avanzar */}
+      {/* Explicación + Tabla de posiciones (en Modo Duelo) + Botón avanzar */}
       {retoRespondido && (
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           {retoActual.explicacion && (
@@ -326,13 +544,21 @@ export function RetoColaborativoPanel({
                 }}
               >
                 {opcionSeleccionada === retoActual.correcta
-                  ? "✓ ¡Respuesta correcta!"
+                  ? "✓ Respuesta correcta"
                   : "Explicación del concepto"}
               </div>
               <div style={{ fontSize: 13, color: "#374151", lineHeight: 1.5 }}>
                 {retoActual.explicacion}
               </div>
             </div>
+          )}
+
+          {modoReto === "duelo" && (
+            <TablaPosicionesDuelo
+              puntajes={puntajesDuelo}
+              currentUserId={currentUserId}
+              titulo="Tabla de posiciones en vivo"
+            />
           )}
 
           <button
@@ -349,11 +575,14 @@ export function RetoColaborativoPanel({
               cursor: "pointer",
             }}
           >
-            {indiceReto < retos.length - 1 ? "Siguiente pregunta →" : "Ver resumen del equipo →"}
+            {indiceReto < retos.length - 1
+              ? "Siguiente pregunta →"
+              : modoReto === "duelo"
+              ? "Ver podio final →"
+              : "Ver resumen del equipo →"}
           </button>
         </div>
       )}
     </div>
   );
 }
-

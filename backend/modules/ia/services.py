@@ -395,18 +395,8 @@ async def generar_contenido_leccion(
         resumen=leccion.contenido.get("resumen", "") if leccion.contenido else ""
     )
 
-    # 3. Llamar a la IA
-    try:
-        contenido_generado = await chat_completion_json(
-            messages=[{"role": "user", "content": prompt}],
-            model_key="ruta",
-            temperature=0.5,
-            max_tokens=4000
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error generando contenido de lección: {e}")
-
-    # 4. Buscar un video REAL y ÚNICO en YouTube (sin repetir videos de otras lecciones de la misma ruta)
+    # 3. Recopilar URLs de videos ya usados en la ruta para deduplicar y lanzar LLM + YouTube en paralelo
+    import asyncio
     from modules.compartido.youtube_search import buscar_video_youtube_unico
 
     res_otras = await db.execute(
@@ -421,11 +411,28 @@ async def generar_contenido_leccion(
         if isinstance(c, dict) and c.get("video_url")
     ]
 
-    video_query = str(contenido_generado.get("video_search_query") or "").strip()
-    if not video_query:
-        video_query = f"{ruta.tema} {leccion.titulo} tutorial español"
+    base_video_query = f"{ruta.tema} {leccion.titulo} tutorial español"
 
-    video_encontrado = await buscar_video_youtube_unico(video_query, urls_usadas=urls_usadas)
+    llm_task = chat_completion_json(
+        messages=[{"role": "user", "content": prompt}],
+        model_key="ruta",
+        temperature=0.5,
+        max_tokens=4000,
+    )
+    yt_task = buscar_video_youtube_unico(base_video_query, urls_usadas=urls_usadas)
+
+    llm_result, yt_result = await asyncio.gather(llm_task, yt_task, return_exceptions=True)
+
+    if isinstance(llm_result, Exception):
+        raise HTTPException(status_code=500, detail=f"Error generando contenido de lección: {llm_result}")
+
+    contenido_generado = llm_result
+    video_query = str(contenido_generado.get("video_search_query") or "").strip() or base_video_query
+    video_encontrado = None if isinstance(yt_result, Exception) else yt_result
+
+    # Solo hacer una búsqueda de respaldo si la búsqueda paralela inicial no halló video
+    if not video_encontrado and video_query != base_video_query:
+        video_encontrado = await buscar_video_youtube_unico(video_query, urls_usadas=urls_usadas)
 
     # 5. Actualizar la lección en DB (haciendo un merge con el contenido existente si lo hay)
     contenido_actual = dict(leccion.contenido) if leccion.contenido else {}

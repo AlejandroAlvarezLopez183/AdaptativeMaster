@@ -21,43 +21,79 @@ export function LeccionContenidoView({
   const [lesson, setLesson] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
+  const [elapsedSec, setElapsedSec] = useState(0);
 
   useEffect(() => {
+    if (!isGenerating) {
+      setElapsedSec(0);
+      return;
+    }
+    const start = Date.now();
+    const timer = setInterval(() => {
+      setElapsedSec(Math.floor((Date.now() - start) / 1000));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isGenerating]);
+
+  useEffect(() => {
+    let cancelled = false;
     const fetchLeccion = async () => {
-      if (!leccionId) return;
+      if (!leccionId) {
+        setLoading(false);
+        return;
+      }
       const token = localStorage.getItem("token");
-      if (!token) return;
+      if (!token) {
+        setLoading(false);
+        return;
+      }
 
       try {
         setLoading(true);
+        setErrorMsg(null);
         const data = await iaClient.getLeccion(leccionId, token);
+        if (cancelled) return;
         setLesson(data);
 
-        // Si no tiene contenido teórico y video_url, llamar a generar
+        // Si no tiene contenido teórico, llamar a generar (teoría + video en paralelo en backend)
         if (!data.contenido?.teoria) {
           setIsGenerating(true);
           try {
             const updated = await iaClient.generarContenidoLeccion(leccionId, token);
-            setLesson(updated);
-          } catch (genError) {
+            if (!cancelled) setLesson(updated);
+          } catch (genError: any) {
             console.error("Error generando contenido de lección:", genError);
+            if (!cancelled) {
+              setErrorMsg(
+                genError?.message ||
+                  "La IA tardó demasiado en generar el contenido de esta lección. Puedes intentarlo nuevamente."
+              );
+            }
           } finally {
-            setIsGenerating(false);
+            if (!cancelled) setIsGenerating(false);
           }
         }
-      } catch (error) {
+      } catch (error: any) {
         console.error("Error al obtener la lección:", error);
+        if (!cancelled) {
+          setErrorMsg(error?.message || "No se pudo cargar la información de la lección.");
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchLeccion();
-  }, [leccionId]);
+    return () => {
+      cancelled = true;
+    };
+  }, [leccionId, retryKey]);
 
   if (loading || isGenerating) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '100px 0', color: '#0F172A', gap: 16 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '90px 20px', color: '#0F172A', gap: 14, textAlign: 'center', maxWidth: 440, margin: '0 auto' }}>
         <div style={{
           width: 44,
           height: 44,
@@ -66,18 +102,79 @@ export function LeccionContenidoView({
           borderRadius: '50%',
           animation: 'spin 0.8s linear infinite',
         }} />
-        <p style={{ fontSize: 16, fontWeight: 600, color: '#0F172A', margin: 0 }}>
+        <p style={{ fontSize: 16, fontWeight: 700, color: '#0F172A', margin: 0 }}>
           {isGenerating ? "Generando contenido personalizado de la lección..." : "Cargando lección..."}
         </p>
+        {isGenerating && (
+          <>
+            <p style={{ fontSize: 13.5, color: '#64748B', margin: 0, lineHeight: 1.5 }}>
+              {elapsedSec < 8
+                ? "Redactando explicación teórica y ejemplos prácticos..."
+                : elapsedSec < 18
+                ? "Buscando un video explicativo relevante en paralelo..."
+                : "Finalizando los recursos de apoyo de tu lección..."}
+            </p>
+            <div style={{ width: '100%', height: 6, background: '#E2E8F0', borderRadius: 4, overflow: 'hidden' }}>
+              <div
+                style={{
+                  width: `${Math.min(92, 20 + elapsedSec * 3)}%`,
+                  height: '100%',
+                  background: '#2563EB',
+                  transition: 'width 0.8s ease',
+                }}
+              />
+            </div>
+            <span style={{ fontSize: 12, color: '#94A3B8' }}>
+              Tiempo transcurrido: {elapsedSec}s
+            </span>
+          </>
+        )}
+        <button
+          type="button"
+          onClick={onGoBack}
+          style={{
+            marginTop: 4,
+            background: '#FFFFFF',
+            border: '1px solid #CBD5E1',
+            color: '#475569',
+            borderRadius: 8,
+            padding: '8px 16px',
+            fontSize: 13,
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          ← Volver al mapa
+        </button>
       </div>
     );
   }
 
-  if (!lesson) {
+  if (errorMsg || !lesson || !lesson.contenido?.teoria) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '100px 0', color: '#64748B' }}>
-        <p>No se pudo cargar la información de la lección.</p>
-        <button onClick={onGoBack} style={{ marginTop: 16, padding: '9px 18px', background: '#0F172A', border: 'none', color: '#fff', borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>Volver al mapa</button>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '80px 20px', color: '#64748B', textAlign: 'center', maxWidth: 460, margin: '0 auto', gap: 14 }}>
+        <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#DC2626', borderRadius: 12, padding: '16px 20px', width: '100%' }}>
+          <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>No se pudo preparar esta lección</div>
+          <div style={{ fontSize: 13.5, color: '#7F1D1D' }}>
+            {errorMsg || "El contenido teórico aún no está disponible."}
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+          <button
+            type="button"
+            onClick={onGoBack}
+            style={{ padding: '9px 16px', background: '#FFFFFF', border: '1px solid #CBD5E1', color: '#334155', borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600 }}
+          >
+            ← Volver al mapa
+          </button>
+          <button
+            type="button"
+            onClick={() => setRetryKey((k) => k + 1)}
+            style={{ padding: '9px 18px', background: '#2563EB', border: 'none', color: '#FFFFFF', borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600 }}
+          >
+            Reintentar generación
+          </button>
+        </div>
       </div>
     );
   }

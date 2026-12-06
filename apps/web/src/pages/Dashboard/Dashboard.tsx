@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { auth, UserResponse } from '@adaptativemaster/shared';
 
 // Componentes modulares
@@ -19,14 +19,158 @@ import { NuevaRutaWizard } from './views/NuevaRutaWizard';
 import { ExamenView } from './views/ExamenView';
 import { MinijuegoView } from './views/MinijuegoView';
 
+interface ParsedDashboardRoute {
+  active: string;
+  rutaId: string | null;
+  leccionId: string | null;
+  fromView: string | null;
+}
+
+function parseDashboardLocation(pathname: string, search: string): ParsedDashboardRoute {
+  const params = new URLSearchParams(search);
+  const queryRuta = params.get('ruta');
+  const queryLeccion = params.get('leccion');
+  const fromView = params.get('from');
+
+  const sub = pathname.replace(/^\/dashboard\/?/, '').replace(/\/+$/, '');
+  if (!sub || sub === 'inicio') {
+    return { active: 'inicio', rutaId: queryRuta, leccionId: queryLeccion, fromView };
+  }
+
+  const parts = sub.split('/');
+
+  if (parts[0] === 'nueva-ruta') {
+    return { active: 'nueva_ruta_wizard', rutaId: null, leccionId: null, fromView };
+  }
+  if (parts[0] === 'rutas' && parts[1]) {
+    if (parts[2] === 'mapa') {
+      return { active: 'leccion_duolingo', rutaId: parts[1], leccionId: queryLeccion, fromView };
+    }
+    return { active: 'ruta_detalle', rutaId: parts[1], leccionId: queryLeccion, fromView };
+  }
+  if (parts[0] === 'lecciones' && parts[1]) {
+    if (parts[2] === 'examen') {
+      return { active: 'examen', rutaId: queryRuta, leccionId: parts[1], fromView };
+    }
+    if (parts[2] === 'minijuego') {
+      return { active: 'minijuego', rutaId: queryRuta, leccionId: parts[1], fromView };
+    }
+    return { active: 'leccion_contenido', rutaId: queryRuta, leccionId: parts[1], fromView };
+  }
+
+  const knownSimple = new Set(['aprendizaje', 'social', 'tutor', 'progreso', 'config', 'ayuda', 'perfil']);
+  if (knownSimple.has(parts[0])) {
+    return { active: parts[0], rutaId: queryRuta, leccionId: queryLeccion, fromView };
+  }
+
+  return { active: 'inicio', rutaId: queryRuta, leccionId: queryLeccion, fromView };
+}
+
+function buildDashboardUrl(
+  view: string,
+  opts?: { rutaId?: string | null; leccionId?: string | null; fromView?: string | null }
+): string {
+  const rutaId = opts?.rutaId || null;
+  const leccionId = opts?.leccionId || null;
+  const fromView = opts?.fromView || null;
+
+  const qs = (entries: Record<string, string | null | undefined>) => {
+    const p = new URLSearchParams();
+    Object.entries(entries).forEach(([k, v]) => {
+      if (v) p.set(k, v);
+    });
+    const str = p.toString();
+    return str ? `?${str}` : '';
+  };
+
+  switch (view) {
+    case 'inicio':
+      return '/dashboard/inicio';
+    case 'aprendizaje':
+      return '/dashboard/aprendizaje';
+    case 'nueva_ruta_wizard':
+      return '/dashboard/nueva-ruta';
+    case 'ruta_detalle':
+      return rutaId ? `/dashboard/rutas/${rutaId}` : '/dashboard/aprendizaje';
+    case 'leccion_duolingo':
+      return rutaId
+        ? `/dashboard/rutas/${rutaId}/mapa${qs({ leccion: leccionId })}`
+        : '/dashboard/aprendizaje';
+    case 'leccion_contenido':
+      return leccionId
+        ? `/dashboard/lecciones/${leccionId}${qs({ ruta: rutaId })}`
+        : '/dashboard/aprendizaje';
+    case 'examen':
+      return leccionId
+        ? `/dashboard/lecciones/${leccionId}/examen${qs({ ruta: rutaId })}`
+        : '/dashboard/aprendizaje';
+    case 'minijuego':
+      return leccionId
+        ? `/dashboard/lecciones/${leccionId}/minijuego${qs({ ruta: rutaId })}`
+        : '/dashboard/aprendizaje';
+    case 'tutor':
+      return `/dashboard/tutor${qs({ ruta: rutaId, leccion: leccionId, from: fromView })}`;
+    case 'social':
+    case 'progreso':
+    case 'config':
+    case 'ayuda':
+    case 'perfil':
+      return `/dashboard/${view}`;
+    default:
+      return '/dashboard/inicio';
+  }
+}
+
 export default function Dashboard() {
   const navigate = useNavigate();
-  const [active, setActive] = useState("inicio");
-  const [selectedRutaId, setSelectedRutaId] = useState<string | null>(null);
-  const [selectedLeccionId, setSelectedLeccionId] = useState<string | null>(null);
+  const location = useLocation();
+  const parsed = parseDashboardLocation(location.pathname, location.search);
+
+  const active = parsed.active;
+  const selectedRutaId = parsed.rutaId;
+  const selectedLeccionId = parsed.leccionId;
+  const fromView = parsed.fromView;
+
+  // Refs para soportar llamadas síncronas consecutivas (ej. onSelectRuta(id); setActive('ruta_detalle'))
+  const latestRutaIdRef = useRef<string | null>(selectedRutaId);
+  const latestLeccionIdRef = useRef<string | null>(selectedLeccionId);
+  latestRutaIdRef.current = selectedRutaId;
+  latestLeccionIdRef.current = selectedLeccionId;
+
   const [selectedMinijuego, setSelectedMinijuego] = useState<{ tipo?: string; datos?: any; titulo?: string } | null>(null);
   const [user, setUser] = useState<UserResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isMobile, setIsMobile] = useState<boolean>(() => typeof window !== 'undefined' && window.innerWidth < 900);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const onResize = () => {
+      const mobile = window.innerWidth < 900;
+      setIsMobile(mobile);
+      if (!mobile) setMobileMenuOpen(false);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const handleSelectRuta = (id: string | null) => {
+    latestRutaIdRef.current = id;
+  };
+
+  const handleSelectLeccion = (id: string | null) => {
+    latestLeccionIdRef.current = id;
+  };
+
+  const goToView = (
+    nextView: string,
+    override?: { rutaId?: string | null; leccionId?: string | null; fromView?: string | null; replace?: boolean }
+  ) => {
+    const nextRuta = override && 'rutaId' in override ? override.rutaId : latestRutaIdRef.current;
+    const nextLeccion = override && 'leccionId' in override ? override.leccionId : latestLeccionIdRef.current;
+    const nextFrom = override?.fromView ?? null;
+    const url = buildDashboardUrl(nextView, { rutaId: nextRuta, leccionId: nextLeccion, fromView: nextFrom });
+    navigate(url, { replace: Boolean(override?.replace) });
+  };
 
   useEffect(() => {
     const fetchUser = async () => {
@@ -117,6 +261,38 @@ export default function Dashboard() {
     minijuego: 'Práctica interactiva'
   };
 
+  // Construir breadcrumbs clicables según jerarquía actual
+  const breadcrumbs: { label: string; onClick?: () => void }[] = [
+    { label: 'Panel', onClick: () => goToView('inicio') },
+  ];
+
+  if (
+    active === 'ruta_detalle' ||
+    active === 'nueva_ruta_wizard' ||
+    active === 'leccion_duolingo' ||
+    active === 'leccion_contenido' ||
+    active === 'examen' ||
+    active === 'minijuego'
+  ) {
+    breadcrumbs.push({ label: 'Mi aprendizaje', onClick: () => goToView('aprendizaje') });
+  }
+  if (
+    selectedRutaId &&
+    (active === 'leccion_duolingo' ||
+      active === 'leccion_contenido' ||
+      active === 'examen' ||
+      active === 'minijuego')
+  ) {
+    breadcrumbs.push({ label: 'Detalle de la ruta', onClick: () => goToView('ruta_detalle') });
+  }
+  if (
+    selectedRutaId &&
+    (active === 'leccion_contenido' || active === 'examen' || active === 'minijuego')
+  ) {
+    breadcrumbs.push({ label: 'Mapa de lecciones', onClick: () => goToView('leccion_duolingo') });
+  }
+  breadcrumbs.push({ label: sectionTitles[active] || 'Dashboard' });
+
   return (
     <div className="dashboard-root" style={{
       height: "100vh",
@@ -126,16 +302,41 @@ export default function Dashboard() {
       color: "#0F172A",
       fontFamily: "'Open Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
     }}>
-      {/* Sidebar Modularizado */}
-      <Sidebar 
-        active={active} 
-        setActive={setActive} 
-        user={user} 
-        onLogout={handleLogout} 
-      />
+      {/* Sidebar Modularizado (fijo en escritorio, drawer en móvil) */}
+      {!isMobile ? (
+        <Sidebar 
+          active={active} 
+          setActive={(id) => goToView(id)} 
+          user={user} 
+          onLogout={handleLogout} 
+        />
+      ) : mobileMenuOpen ? (
+        <div
+          onClick={() => setMobileMenuOpen(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 1000,
+            background: "rgba(15, 23, 42, 0.45)",
+            display: "flex",
+          }}
+        >
+          <div onClick={(e) => e.stopPropagation()} style={{ height: "100%" }}>
+            <Sidebar
+              active={active}
+              setActive={(id) => {
+                setMobileMenuOpen(false);
+                goToView(id);
+              }}
+              user={user}
+              onLogout={handleLogout}
+            />
+          </div>
+        </div>
+      ) : null}
 
       {/* Main Content Area */}
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", height: "100%", overflow: "hidden", minWidth: 0 }}>
         
         {/* Top Bar Header */}
         <header style={{
@@ -145,18 +346,72 @@ export default function Dashboard() {
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          padding: "0 32px",
-          flexShrink: 0
+          padding: isMobile ? "0 16px" : "0 32px",
+          flexShrink: 0,
+          gap: 12,
         }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{ fontSize: 13, color: "#64748B", fontWeight: 500 }}>Panel</span>
-            <span style={{ fontSize: 12, color: "#CBD5E1" }}>/</span>
-            <span style={{ fontSize: 13, color: "#0F172A", fontWeight: 600 }}>
-              {sectionTitles[active] || 'Dashboard'}
-            </span>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+            {isMobile && (
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Abrir menú de navegación"
+                style={{
+                  background: "#F8FAFC",
+                  border: "1px solid #CBD5E1",
+                  borderRadius: 8,
+                  padding: "6px 8px",
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  color: "#0F172A",
+                  flexShrink: 0,
+                }}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="3" y1="6" x2="21" y2="6" />
+                  <line x1="3" y1="12" x2="21" y2="12" />
+                  <line x1="3" y1="18" x2="21" y2="18" />
+                </svg>
+              </button>
+            )}
+            <nav aria-label="Breadcrumb" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              {breadcrumbs.map((crumb, idx) => {
+                const isLast = idx === breadcrumbs.length - 1;
+                return (
+                  <React.Fragment key={`${crumb.label}-${idx}`}>
+                    {idx > 0 && <span style={{ fontSize: 12, color: "#CBD5E1" }}>/</span>}
+                    {isLast || !crumb.onClick ? (
+                      <span style={{ fontSize: 13, color: "#0F172A", fontWeight: 600 }}>
+                        {crumb.label}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={crumb.onClick}
+                        style={{
+                          background: "transparent",
+                          border: "none",
+                          padding: 0,
+                          fontSize: 13,
+                          color: "#64748B",
+                          fontWeight: 500,
+                          cursor: "pointer",
+                        }}
+                        onMouseEnter={(e) => (e.currentTarget.style.color = "#2563EB")}
+                        onMouseLeave={(e) => (e.currentTarget.style.color = "#64748B")}
+                      >
+                        {crumb.label}
+                      </button>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </nav>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 16, flexShrink: 0 }}>
             <span style={{
               display: "inline-flex",
               alignItems: "center",
@@ -176,7 +431,7 @@ export default function Dashboard() {
         </header>
 
         {/* Scrollable View Area */}
-        <main style={{ flex: 1, padding: "32px 40px", overflowY: "auto", background: "#F8FAFC" }}>
+        <main style={{ flex: 1, padding: isMobile ? "18px 16px" : "32px 40px", overflowY: "auto", background: "#F8FAFC" }}>
           {active === "ayuda" ? (
             <AyudaView />
           ) : active === "config" ? (
@@ -190,27 +445,37 @@ export default function Dashboard() {
           ) : active === "leccion_duolingo" ? (
             <LeccionDuolingoView 
               rutaId={selectedRutaId}
-              leccionId={selectedLeccionId} 
-              onOpenLesson={(id) => { setSelectedLeccionId(id); setActive("leccion_contenido"); }} 
-              onOpenQuiz={(id) => { setSelectedLeccionId(id); setActive("examen"); }}
-              onOpenBoss={(id) => { setSelectedLeccionId(id); setActive("examen"); }}
+              leccionId={selectedLeccionId}
+              onGoBack={() => goToView("ruta_detalle")}
+              onOpenLesson={(id) => {
+                handleSelectLeccion(id);
+                goToView("leccion_contenido", { leccionId: id });
+              }} 
+              onOpenQuiz={(id) => {
+                handleSelectLeccion(id);
+                goToView("examen", { leccionId: id });
+              }}
+              onOpenBoss={(id) => {
+                handleSelectLeccion(id);
+                goToView("examen", { leccionId: id });
+              }}
               onOpenMinijuego={(id, tipo, datos, titulo) => { 
-                setSelectedLeccionId(id); 
+                handleSelectLeccion(id);
                 setSelectedMinijuego({ tipo, datos, titulo });
-                setActive("minijuego"); 
+                goToView("minijuego", { leccionId: id });
               }}
             />
           ) : active === "examen" ? (
             <ExamenView
               leccionId={selectedLeccionId}
-              onBack={() => setActive("leccion_duolingo")}
-              onComplete={() => setActive("leccion_duolingo")}
+              onBack={() => goToView("leccion_duolingo")}
+              onComplete={() => goToView("leccion_duolingo")}
             />
           ) : active === "minijuego" ? (
             <MinijuegoView
               leccionId={selectedLeccionId}
-              onBack={() => setActive("leccion_duolingo")}
-              onComplete={() => setActive("leccion_duolingo")}
+              onBack={() => goToView("leccion_duolingo")}
+              onComplete={() => goToView("leccion_duolingo")}
               tipoMinijuego={selectedMinijuego?.tipo as any}
               datosMinijuego={selectedMinijuego?.datos}
               titulo={selectedMinijuego?.titulo}
@@ -218,29 +483,34 @@ export default function Dashboard() {
           ) : active === "leccion_contenido" ? (
             <LeccionContenidoView 
               leccionId={selectedLeccionId} 
-              onGoBack={() => setActive("leccion_duolingo")} 
-              onOpenTutor={() => setActive("tutor")} 
-              onComplete={() => setActive("leccion_duolingo")}
+              onGoBack={() => goToView("leccion_duolingo")} 
+              onOpenTutor={() => goToView("tutor", { fromView: "leccion_contenido" })} 
+              onComplete={() => goToView("leccion_duolingo")}
             />
           ) : active === "tutor" ? (
             <TutorView
-              setActive={setActive}
+              setActive={(v) => goToView(v)}
               rutaId={selectedRutaId}
               leccionId={selectedLeccionId}
-              onSelectRuta={setSelectedRutaId}
-              onSelectLeccion={setSelectedLeccionId}
+              onSelectRuta={handleSelectRuta}
+              onSelectLeccion={handleSelectLeccion}
+              onBackToLesson={
+                fromView === "leccion_contenido" && selectedLeccionId
+                  ? () => goToView("leccion_contenido", { rutaId: selectedRutaId, leccionId: selectedLeccionId })
+                  : undefined
+              }
             />
           ) : active === "ruta_detalle" ? (
-            <RutaDetalleView setActive={setActive} rutaId={selectedRutaId} onSelectLeccion={setSelectedLeccionId} />
+            <RutaDetalleView setActive={(v) => goToView(v)} rutaId={selectedRutaId} onSelectLeccion={handleSelectLeccion} />
           ) : active === "aprendizaje" ? (
-            <AprendizajeView setActive={setActive} onSelectRuta={setSelectedRutaId} />
+            <AprendizajeView setActive={(v) => goToView(v)} onSelectRuta={handleSelectRuta} />
           ) : active === "nueva_ruta_wizard" ? (
             <NuevaRutaWizard 
-              onCancel={() => setActive("aprendizaje")}
-              onComplete={() => setActive("aprendizaje")}
+              onCancel={() => goToView("aprendizaje")}
+              onComplete={() => goToView("aprendizaje")}
             />
           ) : active === "inicio" ? (
-            <InicioView user={user} setActive={setActive} onSelectRuta={setSelectedRutaId} />
+            <InicioView user={user} setActive={(v) => goToView(v)} onSelectRuta={handleSelectRuta} />
           ) : (
             <div className="animate-fade-in" style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: "80px 0" }}>
               <div style={{ textAlign: "center", maxWidth: 400, background: "#FFFFFF", padding: 32, borderRadius: 12, border: "1px solid #E2E8F0" }}>

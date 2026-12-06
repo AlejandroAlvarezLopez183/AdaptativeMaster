@@ -190,7 +190,7 @@ async def _call_openrouter(
         payload["response_format"] = response_format
 
     try:
-        req_timeout = 90.0 if effective_max_tokens > 4000 else 50.0
+        req_timeout = 45.0 if effective_max_tokens > 4000 else 30.0
         response = await client.post(
             f"{OPENROUTER_BASE_URL}/chat/completions",
             headers=_get_headers(),
@@ -274,7 +274,7 @@ async def chat_completion(
                 return result
 
             if attempt < max_attempts:
-                await asyncio.sleep(0.8 * attempt)
+                await asyncio.sleep(0.4 * attempt)
 
     raise RuntimeError(
         f"No se obtuvo respuesta de '{FREE_ROUTER_ID}' tras {max_attempts} intentos "
@@ -322,7 +322,7 @@ async def chat_completion_json(
                     )
 
             if attempt < max_attempts:
-                await asyncio.sleep(0.8 * attempt)
+                await asyncio.sleep(0.4 * attempt)
 
     raise ValueError(
         f"No se obtuvo JSON válido desde '{FREE_ROUTER_ID}' tras {max_attempts} intentos. "

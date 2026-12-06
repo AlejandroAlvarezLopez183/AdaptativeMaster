@@ -1,4 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
 import { MensajeSesionResponse, ParticipanteInfo } from "@adaptativemaster/shared";
 
 interface ChatSalaPanelProps {
@@ -7,6 +11,7 @@ interface ChatSalaPanelProps {
   participantes: ParticipanteInfo[];
   mensajes: MensajeSesionResponse[];
   usuariosEscribiendo: string[];
+  tutorEscribiendo?: boolean;
   onEnviarMensaje: (texto: string) => Promise<void>;
   onTypingChange: (escribiendo: boolean) => void;
 }
@@ -17,17 +22,22 @@ export function ChatSalaPanel({
   participantes,
   mensajes,
   usuariosEscribiendo,
+  tutorEscribiendo = false,
   onEnviarMensaje,
   onTypingChange,
 }: ChatSalaPanelProps) {
   const [nuevoMensaje, setNuevoMensaje] = useState("");
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const messagesListRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isTypingRef = useRef(false);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [mensajes, usuariosEscribiendo]);
+    const el = messagesListRef.current;
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    }
+  }, [mensajes, usuariosEscribiendo, tutorEscribiendo]);
 
   const handleInputChange = (val: string) => {
     setNuevoMensaje(val);
@@ -46,6 +56,13 @@ export function ChatSalaPanel({
       isTypingRef.current = false;
       onTypingChange(false);
     }
+  };
+
+  const handleInsertarTutor = () => {
+    if (!nuevoMensaje.toLowerCase().includes("@tutor")) {
+      setNuevoMensaje((prev) => (prev.trim() ? `@tutor ${prev}` : "@tutor "));
+    }
+    inputRef.current?.focus();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -71,7 +88,7 @@ export function ChatSalaPanel({
         flexDirection: "column",
         overflow: "hidden",
         boxShadow: "0 1px 3px rgba(0,0,0,0.03)",
-        minHeight: 420,
+        height: "clamp(460px, calc(100vh - 250px), 680px)",
       }}
     >
       {/* Cabecera de Participantes */}
@@ -83,13 +100,16 @@ export function ChatSalaPanel({
           display: "flex",
           flexDirection: "column",
           gap: 8,
+          flexShrink: 0,
         }}
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: "#0F172A" }}>
             En la sala ({participantes.length})
           </span>
-          <span style={{ fontSize: 11, color: "#64748B", fontWeight: 600 }}>Chat grupal</span>
+          <span style={{ fontSize: 11, color: "#2563EB", fontWeight: 600 }}>
+            Usa @tutor para consultar a la IA
+          </span>
         </div>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -131,8 +151,10 @@ export function ChatSalaPanel({
 
       {/* Historial de Mensajes */}
       <div
+        ref={messagesListRef}
         style={{
           flex: 1,
+          minHeight: 0,
           padding: "14px 16px",
           overflowY: "auto",
           display: "flex",
@@ -141,12 +163,69 @@ export function ChatSalaPanel({
         }}
       >
         {mensajes.length === 0 ? (
-          <div style={{ textAlign: "center", color: "#94A3B8", fontSize: 13, margin: "auto" }}>
-            No hay mensajes aún. ¡Saluda a tu equipo para empezar!
+          <div style={{ textAlign: "center", color: "#94A3B8", fontSize: 13, margin: "auto", padding: "0 12px" }}>
+            No hay mensajes aún. ¡Saluda a tu equipo o escribe <strong>@tutor</strong> seguido de una duda!
           </div>
         ) : (
           mensajes.map((m) => {
-            const esMio = Boolean(user && (m.usuario_id === user.id || m.usuario_nombre === user.nombre));
+            const esTutor = Boolean(m.es_tutor_ia || m.usuario_id === "tutor-ia");
+            const esMio =
+              !esTutor && Boolean(user && (m.usuario_id === user.id || m.usuario_nombre === user.nombre));
+
+            if (esTutor) {
+              return (
+                <div
+                  key={m.id}
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "flex-start",
+                    width: "100%",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
+                    <span
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        background: "#EEF2FF",
+                        color: "#4338CA",
+                        border: "1px solid #C7D2FE",
+                        padding: "1px 8px",
+                        borderRadius: 10,
+                      }}
+                    >
+                      Tutor IA
+                    </span>
+                    <span style={{ fontSize: 10, color: "#94A3B8" }}>
+                      {new Date(m.enviado_en).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                  </div>
+                  <div
+                    className="markdown-content"
+                    style={{
+                      maxWidth: "94%",
+                      padding: "12px 15px",
+                      borderRadius: "12px 12px 12px 2px",
+                      background: "#F5F7FF",
+                      border: "1px solid #C7D2FE",
+                      color: "#0F172A",
+                      fontSize: 13.5,
+                      lineHeight: 1.55,
+                      wordBreak: "break-word",
+                    }}
+                  >
+                    <ReactMarkdown
+                      remarkPlugins={[remarkGfm, remarkMath]}
+                      rehypePlugins={[rehypeKatex]}
+                    >
+                      {m.text}
+                    </ReactMarkdown>
+                  </div>
+                </div>
+              );
+            }
+
             return (
               <div
                 key={m.id}
@@ -183,29 +262,69 @@ export function ChatSalaPanel({
           })
         )}
 
+        {tutorEscribiendo && (
+          <div
+            style={{
+              alignSelf: "flex-start",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 8,
+              background: "#EEF2FF",
+              border: "1px solid #C7D2FE",
+              color: "#4338CA",
+              padding: "7px 12px",
+              borderRadius: 10,
+              fontSize: 12,
+              fontWeight: 600,
+            }}
+          >
+            <span>Tutor IA está analizando la duda...</span>
+          </div>
+        )}
+
         {usuariosEscribiendo.length > 0 && (
           <div style={{ fontSize: 12, color: "#64748B", fontStyle: "italic", padding: "2px 4px" }}>
             {usuariosEscribiendo.join(", ")}{" "}
             {usuariosEscribiendo.length === 1 ? "está escribiendo..." : "están escribiendo..."}
           </div>
         )}
-        <div ref={messagesEndRef} />
       </div>
 
-      {/* Input de Mensaje */}
+      {/* Input de Mensaje + Atajo @tutor */}
       <form
         onSubmit={handleSubmit}
         style={{
-          padding: "10px 14px",
+          padding: "10px 12px",
           borderTop: "1px solid #E2E8F0",
           display: "flex",
-          gap: 8,
+          gap: 6,
           background: "#FFFFFF",
+          alignItems: "center",
+          flexShrink: 0,
         }}
       >
+        <button
+          type="button"
+          onClick={handleInsertarTutor}
+          title="Invocar al Tutor IA en el chat grupal"
+          style={{
+            background: "#EEF2FF",
+            border: "1px solid #C7D2FE",
+            color: "#4338CA",
+            borderRadius: 8,
+            padding: "8px 10px",
+            fontSize: 12,
+            fontWeight: 700,
+            cursor: "pointer",
+            flexShrink: 0,
+          }}
+        >
+          @tutor
+        </button>
         <input
+          ref={inputRef}
           type="text"
-          placeholder="Escribe un mensaje al grupo..."
+          placeholder="Escribe al grupo o usa @tutor..."
           value={nuevoMensaje}
           onChange={(e) => handleInputChange(e.target.value)}
           style={{
@@ -216,6 +335,7 @@ export function ChatSalaPanel({
             fontSize: 13,
             outline: "none",
             color: "#0F172A",
+            minWidth: 0,
           }}
         />
         <button
@@ -226,10 +346,11 @@ export function ChatSalaPanel({
             color: nuevoMensaje.trim() ? "#FFFFFF" : "#94A3B8",
             border: "none",
             borderRadius: 8,
-            padding: "0 16px",
+            padding: "9px 14px",
             fontWeight: 600,
             fontSize: 13,
             cursor: nuevoMensaje.trim() ? "pointer" : "not-allowed",
+            flexShrink: 0,
           }}
         >
           Enviar
@@ -238,4 +359,3 @@ export function ChatSalaPanel({
     </div>
   );
 }
-

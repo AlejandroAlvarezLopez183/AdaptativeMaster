@@ -219,6 +219,17 @@ interface SidebarProps {
 }
 
 export function Sidebar({ active, setActive, user, onLogout }: SidebarProps) {
+  const aprendizajeSubViews = new Set([
+    "aprendizaje",
+    "ruta_detalle",
+    "nueva_ruta_wizard",
+    "leccion_duolingo",
+    "leccion_contenido",
+    "examen",
+    "minijuego",
+  ]);
+  const effectiveActive = aprendizajeSubViews.has(active) ? "aprendizaje" : active;
+
   return (
     <aside style={{
       width: 260,
@@ -279,7 +290,7 @@ export function Sidebar({ active, setActive, user, onLogout }: SidebarProps) {
           <NavItem
             key={item.id}
             {...item}
-            active={active === item.id}
+            active={effectiveActive === item.id}
             onClick={() => setActive(item.id)}
           />
         ))}

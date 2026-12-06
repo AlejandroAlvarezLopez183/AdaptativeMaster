@@ -1,6 +1,7 @@
 """
 Rutas HTTP y WebSockets del módulo sesiones (Estudio Colaborativo).
 """
+import asyncio
 import json
 from typing import List, Dict, Set
 from uuid import UUID
@@ -29,6 +30,10 @@ class ConnectionManager:
         self.room_challenges: Dict[str, List[dict]] = {}
         # Map: room_identifier -> estado sincronizado del Pomodoro grupal
         self.room_pomodoro: Dict[str, dict] = {}
+        # Map: room_identifier -> checklist de objetivos compartidos de la sesión
+        self.room_objectives: Dict[str, List[dict]] = {}
+        # Map: room_identifier -> estado del modo competencia / duelo
+        self.room_duel: Dict[str, dict] = {}
 
     def _unique_users(self, room_id: str) -> List[Dict[str, str]]:
         seen = {}
@@ -80,6 +85,26 @@ class ConnectionManager:
             except Exception:
                 pass
 
+        # Enviar checklist de objetivos compartidos si existe
+        if room_id in self.room_objectives:
+            try:
+                await websocket.send_text(json.dumps({
+                    "type": "objetivos_actualizados",
+                    "objetivos": self.room_objectives[room_id]
+                }))
+            except Exception:
+                pass
+
+        # Enviar estado de modo duelo / tabla de posiciones si existe
+        if room_id in self.room_duel:
+            try:
+                await websocket.send_text(json.dumps({
+                    "type": "duelo_actualizado",
+                    **self.room_duel[room_id]
+                }))
+            except Exception:
+                pass
+
         usuarios_unicos = self._unique_users(room_id)
         # Notificar a la sala que un usuario se ha conectado
         await self.broadcast(room_id, {
@@ -112,6 +137,34 @@ class ConnectionManager:
                     pass
 
 manager = ConnectionManager()
+
+
+async def _procesar_tutor_en_sala(sesion_id_str: str, texto: str, emisor_nombre: str):
+    """Ejecuta en segundo plano la respuesta de @tutor y la transmite por WebSocket."""
+    await manager.broadcast(sesion_id_str, {
+        "type": "tutor_escribiendo",
+        "escribiendo": True,
+    })
+    try:
+        async with async_session() as db:
+            tutor_resp = await services.responder_tutor_en_sala(
+                db=db,
+                sesion_id=UUID(sesion_id_str),
+                pregunta_usuario=texto,
+                emisor_nombre=emisor_nombre,
+                pizarra=manager.room_notes.get(sesion_id_str, ""),
+            )
+            await manager.broadcast(sesion_id_str, {
+                "type": "nuevo_mensaje",
+                "mensaje": tutor_resp.model_dump(mode="json"),
+            })
+    except Exception as e:
+        print(f"[ERROR] _procesar_tutor_en_sala({sesion_id_str}): {e}")
+    finally:
+        await manager.broadcast(sesion_id_str, {
+            "type": "tutor_escribiendo",
+            "escribiendo": False,
+        })
 
 
 # ── Endpoints REST (Matchmaking & API_DOCS.md) ───────────────────────────────
@@ -198,6 +251,9 @@ async def enviar_mensaje_chat(
         "mensaje": mensaje_resp.model_dump(mode="json")
     })
 
+    if services.contiene_mencion_tutor(req.text):
+        asyncio.create_task(_procesar_tutor_en_sala(str(sesion_id), req.text, user.nombre))
+
     return mensaje_resp
 
 
@@ -221,23 +277,39 @@ async def salir_de_sesion(
     return {"status": "ok", "message": "Has salido de la sesión"}
 
 
-@router.post("/{sesion_id}/finalizar")
+@router.post("/{sesion_id}/finalizar", response_model=schemas.ResumenSesionResponse)
 async def finalizar_sesion(
     sesion_id: UUID,
     user: usuarios_models.Usuario = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    """Cierra y finaliza una sala activa (solo el creador)."""
-    await services.finalizar_sala(db, sesion_id, user.id)
+    """Cierra la sala, genera un resumen con IA, otorga XP real y notifica por WS."""
     room_key = str(sesion_id)
+    pizarra_actual = manager.room_notes.get(room_key, "")
+    resumen_resp = await services.finalizar_sala(db, sesion_id, user.id, pizarra=pizarra_actual)
+
     manager.room_notes.pop(room_key, None)
     manager.room_challenges.pop(room_key, None)
     manager.room_pomodoro.pop(room_key, None)
+    manager.room_objectives.pop(room_key, None)
+    manager.room_duel.pop(room_key, None)
+
     await manager.broadcast(room_key, {
         "type": "sala_finalizada",
-        "message": "El creador ha finalizado esta sala de estudio."
+        "message": "El creador ha finalizado esta sala de estudio.",
+        "resumen": resumen_resp.model_dump(mode="json"),
     })
-    return {"status": "ok", "message": "Sala finalizada exitosamente"}
+    return resumen_resp
+
+
+@router.get("/{sesion_id}/resumen", response_model=schemas.ResumenSesionResponse)
+async def obtener_resumen_sesion(
+    sesion_id: UUID,
+    user: usuarios_models.Usuario = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Devuelve el resumen guardado de una sesión de estudio."""
+    return await services.obtener_resumen_sala(db, sesion_id, user.id)
 
 
 @router.post("/{sesion_id}/generar-reto", response_model=schemas.RetoColaborativoResponse)
@@ -326,6 +398,8 @@ async def websocket_sala(
                                 "type": "nuevo_mensaje",
                                 "mensaje": msg_resp.model_dump(mode="json")
                             })
+                            if services.contiene_mencion_tutor(texto):
+                                asyncio.create_task(_procesar_tutor_en_sala(sesion_id, texto, user_name))
                         except Exception as e:
                             await websocket.send_text(json.dumps({
                                 "type": "error",
@@ -382,6 +456,86 @@ async def websocket_sala(
                 await manager.broadcast(sesion_id, {
                     "type": "pomodoro_actualizado",
                     **estado_pomo
+                })
+
+            # F. Checklist de objetivos compartidos de la sesión
+            elif msg_type == "objetivos_sync":
+                raw_objs = data.get("objetivos", [])
+                if isinstance(raw_objs, list):
+                    clean_objs = []
+                    for item in raw_objs[:8]:
+                        if isinstance(item, dict) and str(item.get("texto", "")).strip():
+                            clean_objs.append({
+                                "id": str(item.get("id", "")),
+                                "texto": str(item["texto"]).strip()[:140],
+                                "completado": bool(item.get("completado", False)),
+                            })
+                    manager.room_objectives[sesion_id] = clean_objs
+                    await manager.broadcast(sesion_id, {
+                        "type": "objetivos_actualizados",
+                        "objetivos": clean_objs,
+                    })
+
+            # G. Modo Duelo / Competencia en el Reto IA
+            elif msg_type == "duelo_modo":
+                nuevo_modo = "duelo" if data.get("modo") == "duelo" else "equipo"
+                duelo_state = {
+                    "modo": nuevo_modo,
+                    "puntajes": {},
+                    "respondieron_ids": [],
+                }
+                manager.room_duel[sesion_id] = duelo_state
+                await manager.broadcast(sesion_id, {
+                    "type": "duelo_actualizado",
+                    **duelo_state,
+                })
+
+            elif msg_type == "duelo_respuesta":
+                duelo_state = manager.room_duel.setdefault(sesion_id, {
+                    "modo": "duelo",
+                    "puntajes": {},
+                    "respondieron_ids": [],
+                })
+                uid_str = str(user_id)
+                if uid_str not in duelo_state["respondieron_ids"]:
+                    duelo_state["respondieron_ids"].append(uid_str)
+                    es_correcta = bool(data.get("es_correcta", False))
+                    prev_entry = duelo_state["puntajes"].get(uid_str, {
+                        "user_id": uid_str,
+                        "nombre": user_name,
+                        "puntos": 0,
+                        "aciertos": 0,
+                    })
+                    if es_correcta:
+                        # Bono de +20 por ser el primero en acertar en la ronda
+                        ya_acertaron = any(
+                            p.get("ultima_ronda_ok") for p in duelo_state["puntajes"].values()
+                        )
+                        bonus = 0 if ya_acertaron else 20
+                        prev_entry["puntos"] += 100 + bonus
+                        prev_entry["aciertos"] += 1
+                        prev_entry["ultima_ronda_ok"] = True
+                    else:
+                        prev_entry["ultima_ronda_ok"] = False
+                    duelo_state["puntajes"][uid_str] = prev_entry
+
+                await manager.broadcast(sesion_id, {
+                    "type": "duelo_actualizado",
+                    **duelo_state,
+                })
+
+            elif msg_type == "duelo_nueva_ronda":
+                duelo_state = manager.room_duel.setdefault(sesion_id, {
+                    "modo": "duelo",
+                    "puntajes": {},
+                    "respondieron_ids": [],
+                })
+                duelo_state["respondieron_ids"] = []
+                for p in duelo_state["puntajes"].values():
+                    p["ultima_ronda_ok"] = False
+                await manager.broadcast(sesion_id, {
+                    "type": "duelo_actualizado",
+                    **duelo_state,
                 })
 
     except WebSocketDisconnect:

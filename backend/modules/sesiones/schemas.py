@@ -55,6 +55,7 @@ class MensajeSesionResponse(BaseModel):
     usuario_nombre: str
     text: str
     enviado_en: datetime
+    es_tutor_ia: bool = False
 
 class EnviarMensajeRequest(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
@@ -91,3 +92,12 @@ class RetoPregunta(BaseModel):
 class RetoColaborativoResponse(BaseModel):
     tema: str
     preguntas: List[RetoPregunta]
+
+
+class ResumenSesionResponse(BaseModel):
+    sesion_id: str
+    tema: str
+    estado: str
+    resumen: str
+    xp_otorgado: int = 0
+    creada_en: datetime

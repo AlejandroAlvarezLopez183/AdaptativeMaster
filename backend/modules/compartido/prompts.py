@@ -43,139 +43,67 @@ DEBES envolver tu respuesta completa en un bloque de código markdown de la sigu
 {{ ... aquí va el json ... }}
 ```
 
-**Estructura requerida del JSON:**
+**Estructura requerida del JSON (formato compacto agrupado por módulos):**
 {{
   "titulo": "Título profesional y atractivo del curso",
-  "descripcion": "Descripción motivadora del curso (2-3 oraciones)",
+  "descripcion": "Descripción motivadora breve (1-2 oraciones)",
   "nivel": "Principiante | Intermedio | Avanzado",
   "duracion_estimada_semanas": 4,
-  "lecciones": [
+  "modulos": [
     {{
-      "orden": 1,
-      "modulo_numero": 1,
-      "modulo_titulo": "Módulo 1: Fundamentos y Sintaxis Esencial",
-      "modulo_descripcion": "Comprende los pilares y conceptos elementales del tema",
-      "titulo": "1.1 Introducción a los conceptos base",
-      "dificultad": "Principiante",
-      "resumen": "Fundamentos y entorno inicial del tema.",
-      "objetivos": ["Comprender el concepto básico", "Configurar el entorno"],
-      "tipo": "lesson"
+      "numero": 1,
+      "titulo": "Módulo 1: Fundamentos Esenciales",
+      "descripcion": "Pilares y conceptos base del tema",
+      "lecciones": [
+        {{
+          "titulo": "1.1 Introducción a los conceptos base",
+          "dificultad": "Principiante",
+          "resumen": "Conceptos iniciales y configuración del entorno.",
+          "objetivos": ["Comprender la base del tema"],
+          "tipo": "lesson"
+        }},
+        {{
+          "titulo": "1.2 Minijuego: Empareja la terminología clave",
+          "dificultad": "Principiante",
+          "resumen": "Práctica activa con vocabulario esencial.",
+          "objetivos": ["Reforzar terminología"],
+          "tipo": "minijuego",
+          "tipo_minijuego": "EMPAREJAR"
+        }},
+        {{
+          "titulo": "1.3 Quiz del Módulo 1: Validación de Fundamentos",
+          "dificultad": "Principiante",
+          "resumen": "Evaluación parcial del Módulo 1.",
+          "objetivos": ["Validar comprensión del módulo"],
+          "tipo": "quiz"
+        }}
+      ]
     }},
     {{
-      "orden": 2,
-      "modulo_numero": 1,
-      "modulo_titulo": "Módulo 1: Fundamentos y Sintaxis Esencial",
-      "modulo_descripcion": "Comprende los pilares y conceptos elementales del tema",
-      "titulo": "1.2 Minijuego: Empareja la terminología clave",
-      "dificultad": "Principiante",
-      "resumen": "Práctica activa emparejando conceptos con sus definiciones.",
-      "objetivos": ["Reforzar vocabulario del módulo"],
-      "tipo": "minijuego",
-      "tipo_minijuego": "EMPAREJAR"
-    }},
-    {{
-      "orden": 3,
-      "modulo_numero": 1,
-      "modulo_titulo": "Módulo 1: Fundamentos y Sintaxis Esencial",
-      "modulo_descripcion": "Comprende los pilares y conceptos elementales del tema",
-      "titulo": "1.3 Estructuras fundamentales",
-      "dificultad": "Principiante",
-      "resumen": "Profundización en las estructuras y reglas principales.",
-      "objetivos": ["Implementar las primeras estructuras"],
-      "tipo": "lesson"
-    }},
-    {{
-      "orden": 4,
-      "modulo_numero": 1,
-      "modulo_titulo": "Módulo 1: Fundamentos y Sintaxis Esencial",
-      "modulo_descripcion": "Comprende los pilares y conceptos elementales del tema",
-      "titulo": "1.4 Minijuego: ¿Verdadero o Falso?",
-      "dificultad": "Principiante",
-      "resumen": "Evalúa afirmaciones para despejar mitos sobre este módulo.",
-      "objetivos": ["Identificar aciertos y errores comunes"],
-      "tipo": "minijuego",
-      "tipo_minijuego": "VERDADERO_FALSO"
-    }},
-    {{
-      "orden": 5,
-      "modulo_numero": 1,
-      "modulo_titulo": "Módulo 1: Fundamentos y Sintaxis Esencial",
-      "modulo_descripcion": "Comprende los pilares y conceptos elementales del tema",
-      "titulo": "1.5 Quiz del Módulo 1: Validación de Fundamentos",
-      "dificultad": "Principiante",
-      "resumen": "Evaluación parcial para comprobar el dominio del Módulo 1.",
-      "objetivos": ["Validar comprensión integral del módulo"],
-      "tipo": "quiz"
-    }},
-    {{
-      "orden": 6,
-      "modulo_numero": 2,
-      "modulo_titulo": "Módulo 2: Lógica Aplicada y Flujo de Trabajo",
-      "modulo_descripcion": "Aplica técnicas y procesos más avanzados",
-      "titulo": "2.1 Técnicas intermedias y lógica",
-      "dificultad": "Intermedio",
-      "resumen": "Estrategias intermedias para el manejo de casos prácticos.",
-      "objetivos": ["Aplicar lógica en problemas reales"],
-      "tipo": "lesson"
-    }},
-    {{
-      "orden": 7,
-      "modulo_numero": 2,
-      "modulo_titulo": "Módulo 2: Lógica Aplicada y Flujo de Trabajo",
-      "modulo_descripcion": "Aplica técnicas y procesos más avanzados",
-      "titulo": "2.2 Minijuego: Completa la sentencia",
-      "dificultad": "Intermedio",
-      "resumen": "Completa el código o la sentencia con la palabra correcta.",
-      "objetivos": ["Precisión sintáctica"],
-      "tipo": "minijuego",
-      "tipo_minijuego": "RELLENAR"
-    }},
-    {{
-      "orden": 8,
-      "modulo_numero": 2,
-      "modulo_titulo": "Módulo 2: Lógica Aplicada y Flujo de Trabajo",
-      "modulo_descripcion": "Aplica técnicas y procesos más avanzados",
-      "titulo": "2.3 Buenas prácticas y optimización",
-      "dificultad": "Intermedio",
-      "resumen": "Patrones recomendados y prevención de errores.",
-      "objetivos": ["Escribir soluciones limpias y eficientes"],
-      "tipo": "lesson"
-    }},
-    {{
-      "orden": 9,
-      "modulo_numero": 2,
-      "modulo_titulo": "Módulo 2: Lógica Aplicada y Flujo de Trabajo",
-      "modulo_descripcion": "Aplica técnicas y procesos más avanzados",
-      "titulo": "2.4 Quiz del Módulo 2: Lógica Aplicada",
-      "dificultad": "Intermedio",
-      "resumen": "Evaluación parcial de los temas prácticos del Módulo 2.",
-      "objetivos": ["Confirmar aplicación práctica de conceptos"],
-      "tipo": "quiz"
-    }},
-    {{
-      "orden": 10,
-      "modulo_numero": 3,
-      "modulo_titulo": "Módulo 3: Proyecto y Evaluación Integral",
-      "modulo_descripcion": "Consolida tus habilidades y demuestra tu maestría",
-      "titulo": "3.1 Integración de conceptos en un caso real",
-      "dificultad": "Avanzado",
-      "resumen": "Cómo conectar todo lo aprendido en un flujo de trabajo integral.",
-      "objetivos": ["Desarrollar criterio práctico"],
-      "tipo": "lesson"
-    }},
-    {{
-      "orden": 11,
-      "modulo_numero": 3,
-      "modulo_titulo": "Módulo 3: Proyecto y Evaluación Integral",
-      "modulo_descripcion": "Consolida tus habilidades y demuestra tu maestría",
-      "titulo": "3.2 Examen Final de Maestría",
-      "dificultad": "Avanzado",
-      "resumen": "Evaluación definitiva de todos los conceptos del curso.",
-      "objetivos": ["Demostrar dominio total del tema"],
-      "tipo": "boss"
+      "numero": 2,
+      "titulo": "Módulo 2: Aplicación y Evaluación Final",
+      "descripcion": "Integración práctica y dominio del tema",
+      "lecciones": [
+        {{
+          "titulo": "2.1 Casos prácticos y buenas prácticas",
+          "dificultad": "Intermedio",
+          "resumen": "Aplicación real y prevención de errores.",
+          "objetivos": ["Aplicar el conocimiento en casos reales"],
+          "tipo": "lesson"
+        }},
+        {{
+          "titulo": "2.2 Examen Final de Maestría",
+          "dificultad": "Intermedio",
+          "resumen": "Evaluación integral de todo el curso.",
+          "objetivos": ["Demostrar dominio completo"],
+          "tipo": "boss"
+        }}
+      ]
     }}
   ]
 }}
+
+**Regla de concisión:** Mantén cada `resumen` en máximo 12 palabras y 1 objetivo breve por lección para generar el temario rápido y sin truncarse.
 
 **Reglas pedagógicas obligatorias para la construcción del temario:**
 - **ORGANIZACIÓN EN MÓDULOS (UNIDADES):** La ruta DEBE estructurarse en **{modulos_rango} Módulos temáticos** acordes al nivel **{nivel}**.

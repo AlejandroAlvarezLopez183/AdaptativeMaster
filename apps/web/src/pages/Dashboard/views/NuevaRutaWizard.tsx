@@ -6,15 +6,59 @@ interface NuevaRutaWizardProps {
   onCancel: () => void;
 }
 
+const WIZARD_DRAFT_KEY = "estudilab_nueva_ruta_draft";
+
+function loadWizardDraft() {
+  try {
+    const raw = sessionStorage.getItem(WIZARD_DRAFT_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
 export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) {
-  const [step, setStep] = useState(1);
-  const [tema, setTema] = useState("");
-  const [nivel, setNivel] = useState("");
-  const [tiempo, setTiempo] = useState("");
-  const [objetivo, setObjetivo] = useState("");
-  const [estiloAprendizaje, setEstiloAprendizaje] = useState("");
-  const [tonoTutor, setTonoTutor] = useState("");
+  const initialDraft = loadWizardDraft();
+  const [step, setStep] = useState<number>(
+    initialDraft && typeof initialDraft.step === "number" && initialDraft.step >= 1 && initialDraft.step <= 6
+      ? initialDraft.step
+      : 1
+  );
+  const [tema, setTema] = useState<string>(initialDraft?.tema || "");
+  const [nivel, setNivel] = useState<string>(initialDraft?.nivel || "");
+  const [tiempo, setTiempo] = useState<string>(initialDraft?.tiempo || "");
+  const [objetivo, setObjetivo] = useState<string>(initialDraft?.objetivo || "");
+  const [estiloAprendizaje, setEstiloAprendizaje] = useState<string>(initialDraft?.estiloAprendizaje || "");
+  const [tonoTutor, setTonoTutor] = useState<string>(initialDraft?.tonoTutor || "");
   const [errorMsg, setErrorMsg] = useState("");
+
+  // Guardar borrador del wizard en sessionStorage para no perder avance al recargar
+  useEffect(() => {
+    if (step >= 1 && step <= 6) {
+      try {
+        sessionStorage.setItem(
+          WIZARD_DRAFT_KEY,
+          JSON.stringify({ step, tema, nivel, tiempo, objetivo, estiloAprendizaje, tonoTutor })
+        );
+      } catch {
+        // Ignorar errores de almacenamiento
+      }
+    }
+  }, [step, tema, nivel, tiempo, objetivo, estiloAprendizaje, tonoTutor]);
+
+  const clearDraft = () => {
+    try {
+      sessionStorage.removeItem(WIZARD_DRAFT_KEY);
+    } catch {
+      // Ignorar
+    }
+  };
+
+  const handleCancelWizard = () => {
+    clearDraft();
+    onCancel();
+  };
 
   // Estado de la vista previa editable (Step 8)
   const [previewData, setPreviewData] = useState<RutaPreviewResponse | null>(null);
@@ -22,6 +66,20 @@ export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) 
   const [nuevoSubtemaPorModulo, setNuevoSubtemaPorModulo] = useState<Record<number, string>>({});
   const [confirmando, setConfirmando] = useState(false);
   const [previewTrigger, setPreviewTrigger] = useState(0);
+  const [elapsedSec, setElapsedSec] = useState(0);
+
+  // Contador de segundos durante la generación del temario (Step 7)
+  useEffect(() => {
+    if (step !== 7 || errorMsg) {
+      setElapsedSec(0);
+      return;
+    }
+    const start = Date.now();
+    const timer = setInterval(() => {
+      setElapsedSec(Math.floor((Date.now() - start) / 1000));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [step, errorMsg, previewTrigger]);
 
   useEffect(() => {
     if (step === 7) {
@@ -115,6 +173,7 @@ export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) 
         },
         token
       );
+      clearDraft();
       onComplete();
     } catch (err: any) {
       setErrorMsg(err.message || "Error al guardar la ruta confirmada.");
@@ -138,18 +197,42 @@ export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) 
     }}>
       
       {step < 7 && (
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 32 }}>
-          <button 
-            onClick={onCancel}
-            style={{
-              background: 'transparent', border: 'none', color: '#64748B', cursor: 'pointer',
-              display: 'flex', alignItems: 'center', gap: 6, padding: 0, fontSize: 14, fontWeight: 500
-            }}
-            onMouseEnter={e => (e.currentTarget.style.color = '#0F172A')}
-            onMouseLeave={e => (e.currentTarget.style.color = '#64748B')}
-          >
-            <span>←</span> Cancelar y volver
-          </button>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 32, gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            {step > 1 && (
+              <button
+                type="button"
+                onClick={() => setStep((s) => Math.max(1, s - 1))}
+                style={{
+                  background: '#FFFFFF',
+                  border: '1px solid #CBD5E1',
+                  color: '#334155',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 12px',
+                  borderRadius: 8,
+                  fontSize: 13,
+                  fontWeight: 600,
+                }}
+              >
+                ← Paso anterior
+              </button>
+            )}
+            <button 
+              type="button"
+              onClick={handleCancelWizard}
+              style={{
+                background: 'transparent', border: 'none', color: '#64748B', cursor: 'pointer',
+                display: 'flex', alignItems: 'center', gap: 6, padding: 0, fontSize: 13.5, fontWeight: 500
+              }}
+              onMouseEnter={e => (e.currentTarget.style.color = '#0F172A')}
+              onMouseLeave={e => (e.currentTarget.style.color = '#64748B')}
+            >
+              {step === 1 ? '← Cancelar y volver' : 'Cancelar'}
+            </button>
+          </div>
 
           <span style={{ fontSize: 13, color: '#64748B', fontWeight: 600 }}>
             Paso {step} de 6
@@ -588,13 +671,48 @@ export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) 
                 borderRadius: '50%',
                 animation: 'spin 0.8s linear infinite',
               }} />
-              <div>
+              <div style={{ width: '100%', maxWidth: 420 }}>
                 <h2 style={{ fontSize: 20, color: '#0F172A', fontWeight: 700, margin: '0 0 6px' }}>
                   Diseñando vista previa de tu temario...
                 </h2>
-                <p style={{ color: '#64748B', fontSize: 14, margin: 0 }}>
-                  La IA está estructurando los módulos para <strong>{tema}</strong>. Podrás revisar y ajustar los subtemas antes de confirmar.
+                <p style={{ color: '#64748B', fontSize: 13.5, margin: '0 0 14px' }}>
+                  {elapsedSec < 7
+                    ? `Analizando "${tema}" y ajustando la profundidad del curso...`
+                    : elapsedSec < 16
+                    ? 'Estructurando los módulos y secuenciando las lecciones...'
+                    : elapsedSec < 28
+                    ? 'Integrando minijuegos, quizzes y evaluación final...'
+                    : 'Finalizando el temario con la IA gratuita. Gracias por tu paciencia...'}
                 </p>
+                <div style={{ width: '100%', height: 6, background: '#E2E8F0', borderRadius: 4, overflow: 'hidden', marginBottom: 8 }}>
+                  <div
+                    style={{
+                      width: `${Math.min(92, 18 + elapsedSec * 2.5)}%`,
+                      height: '100%',
+                      background: '#2563EB',
+                      transition: 'width 0.8s ease',
+                    }}
+                  />
+                </div>
+                <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 16 }}>
+                  Tiempo transcurrido: {elapsedSec}s
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStep(6)}
+                  style={{
+                    background: '#FFFFFF',
+                    color: '#475569',
+                    border: '1px solid #CBD5E1',
+                    padding: '8px 16px',
+                    borderRadius: 8,
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  ← Cancelar y volver al paso 6
+                </button>
               </div>
             </>
           ) : (
@@ -611,15 +729,28 @@ export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) 
                   No se pudo generar la ruta
                 </h2>
                 <p style={{ color: '#64748B', fontSize: 14, margin: '0 0 20px' }}>{errorMsg}</p>
-                <button
-                  onClick={() => { setStep(1); setErrorMsg(""); }}
-                  style={{
-                    background: '#0F172A', color: '#FFFFFF', border: 'none', padding: '10px 20px',
-                    borderRadius: 8, fontSize: 14, fontWeight: 600, cursor: 'pointer'
-                  }}
-                >
-                  Intentar de nuevo
-                </button>
+                <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={() => { setErrorMsg(""); setStep(6); }}
+                    style={{
+                      background: '#FFFFFF', color: '#334155', border: '1px solid #CBD5E1', padding: '10px 18px',
+                      borderRadius: 8, fontSize: 13.5, fontWeight: 600, cursor: 'pointer'
+                    }}
+                  >
+                    ← Modificar opciones
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setErrorMsg(""); setPreviewTrigger((t) => t + 1); }}
+                    style={{
+                      background: '#2563EB', color: '#FFFFFF', border: 'none', padding: '10px 20px',
+                      borderRadius: 8, fontSize: 13.5, fontWeight: 600, cursor: 'pointer'
+                    }}
+                  >
+                    Reintentar generación
+                  </button>
+                </div>
               </div>
             </>
           )}
@@ -711,11 +842,11 @@ export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) 
                     {mod.items.map(({ lec, globalIdx }) => {
                       const badge =
                         lec.tipo === 'minijuego'
-                          ? { text: '🎮 Minijuego', bg: '#F5F3FF', color: '#6D28D9' }
+                          ? { text: 'Minijuego', bg: '#F5F3FF', color: '#6D28D9' }
                           : lec.tipo === 'quiz'
-                          ? { text: '📝 Quiz', bg: '#EFF6FF', color: '#1D4ED8' }
+                          ? { text: 'Quiz', bg: '#EFF6FF', color: '#1D4ED8' }
                           : lec.tipo === 'boss'
-                          ? { text: '🏆 Examen Final', bg: '#FEF3C7', color: '#B45309' }
+                          ? { text: 'Examen Final', bg: '#FEF3C7', color: '#B45309' }
                           : { text: 'Lección', bg: '#F1F5F9', color: '#475569' };
 
                       return (
@@ -833,7 +964,7 @@ export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) 
           }}>
             <div style={{ display: 'flex', gap: 10 }}>
               <button
-                onClick={onCancel}
+                onClick={handleCancelWizard}
                 disabled={confirmando}
                 style={{
                   background: '#FFFFFF',

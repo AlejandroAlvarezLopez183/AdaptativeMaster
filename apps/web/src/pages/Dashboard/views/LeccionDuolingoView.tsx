@@ -171,14 +171,9 @@ function LessonNode({
                   <path d="M7 9V6C7 4.3 8.3 3 10 3C11.7 3 13 4.3 13 6V9" stroke="#94A3B8" strokeWidth="1.8" strokeLinecap="round"/>
                 </svg>
               ) : (
-                <span style={{ fontSize: 32 }}></span>
+                isBoss ? <IconBoss color="#FFFFFF" /> : <IconCheckpoint color="#FFFFFF" />
               )}
             </div>
-            
-            {/* Adorno superior (como una coronita) si es jefe */}
-            {isBoss && !isLocked && (
-               <div style={{ position: 'absolute', top: -14, fontSize: 16 }}></div>
-            )}
           </button>
         ) : (
           // RENDER NORMAL (CIRCULO)
@@ -334,14 +329,15 @@ function ChapterHeader({ chapter, isFirst }: { chapter: Chapter; isFirst: boolea
 
 interface LeccionDuolingoViewProps {
   rutaId?: string | null;
-  leccionId: string | null; 
+  leccionId: string | null;
+  onGoBack?: () => void;
   onOpenLesson: (id: string) => void; 
   onOpenQuiz?: (id: string) => void;
   onOpenBoss?: (id: string) => void;
   onOpenMinijuego?: (id: string, tipo?: string, datos?: any, titulo?: string) => void;
 }
 
-export function LeccionDuolingoView({ rutaId, leccionId, onOpenLesson, onOpenQuiz, onOpenBoss, onOpenMinijuego }: LeccionDuolingoViewProps) {
+export function LeccionDuolingoView({ rutaId, leccionId, onGoBack, onOpenLesson, onOpenQuiz, onOpenBoss, onOpenMinijuego }: LeccionDuolingoViewProps) {
   let globalIndex = 0;
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [chapters, setChapters] = useState<Chapter[]>([]);
@@ -522,8 +518,25 @@ export function LeccionDuolingoView({ rutaId, leccionId, onOpenLesson, onOpenQui
 
   if (chapters.length === 0) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '100px 0', color: '#8FA8AA' }}>
-        <p>No se encontraron lecciones en esta ruta.</p>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, padding: '100px 0', color: '#64748B' }}>
+        <p style={{ margin: 0 }}>No se encontraron lecciones en esta ruta.</p>
+        {onGoBack && (
+          <button
+            onClick={onGoBack}
+            style={{
+              background: '#0F172A',
+              color: '#FFFFFF',
+              border: 'none',
+              borderRadius: 8,
+              padding: '9px 16px',
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            ← Volver al detalle de la ruta
+          </button>
+        )}
       </div>
     );
   }
@@ -536,17 +549,50 @@ export function LeccionDuolingoView({ rutaId, leccionId, onOpenLesson, onOpenQui
       flexDirection: "column",
       padding: "20px 40px",
     }}>
-      {/* Titulo superior (Fijo arriba o arriba del scroll horizontal) */}
-      <div style={{ textAlign: "center", marginBottom: 24, width: "100%", flexShrink: 0 }}>
-        <h1 style={{
-          fontFamily: "'Open Sans', system-ui, sans-serif", fontSize: 26, fontWeight: 700,
-          color: "#0F172A", margin: "0 0 6px", letterSpacing: "-0.01em",
-        }}>
-          Mapa interactivo de lecciones
-        </h1>
-        <p style={{ fontFamily: "'Open Sans', system-ui, sans-serif", fontSize: 13, color: "#64748B", margin: 0 }}>
-          Sigue el camino horizontal para completar tus módulos paso a paso
-        </p>
+      {/* Barra superior con botón volver y título */}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, width: "100%", flexShrink: 0, flexWrap: "wrap", gap: 12 }}>
+        {onGoBack ? (
+          <button
+            onClick={onGoBack}
+            style={{
+              background: "#FFFFFF",
+              border: "1px solid #CBD5E1",
+              color: "#334155",
+              borderRadius: 8,
+              padding: "7px 14px",
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: "pointer",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.borderColor = "#94A3B8";
+              e.currentTarget.style.color = "#0F172A";
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.borderColor = "#CBD5E1";
+              e.currentTarget.style.color = "#334155";
+            }}
+          >
+            ← Volver al detalle de la ruta
+          </button>
+        ) : (
+          <div />
+        )}
+        <div style={{ textAlign: "center", flex: 1 }}>
+          <h1 style={{
+            fontFamily: "'Open Sans', system-ui, sans-serif", fontSize: 24, fontWeight: 700,
+            color: "#0F172A", margin: "0 0 4px", letterSpacing: "-0.01em",
+          }}>
+            Mapa interactivo de lecciones
+          </h1>
+          <p style={{ fontFamily: "'Open Sans', system-ui, sans-serif", fontSize: 13, color: "#64748B", margin: 0 }}>
+            Sigue el camino horizontal para completar tus módulos paso a paso
+          </p>
+        </div>
+        <div style={{ width: onGoBack ? 180 : 0 }} />
       </div>
 
       {/* Contenedor Scroll Horizontal */}
@@ -732,7 +778,7 @@ export function LeccionDuolingoView({ rutaId, leccionId, onOpenLesson, onOpenQui
                   cursor: expanding ? "wait" : "pointer"
                 }}
               >
-                {expanding ? "Generando..." : "✨ Agregar módulo"}
+                {expanding ? "Generando..." : "Agregar módulo"}
               </button>
             </div>
           </div>
