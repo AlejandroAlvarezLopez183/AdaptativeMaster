@@ -226,7 +226,9 @@ export default function Dashboard() {
     };
     window.addEventListener('storage', handleStorageChange);
     return () => window.removeEventListener('storage', handleStorageChange);
-  }, [navigate]);
+    // Ejecutar solo al montar Dashboard para evitar re-fetches de /usuarios/me al cambiar de vista interna
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleLogout = () => {
     localStorage.removeItem('token');

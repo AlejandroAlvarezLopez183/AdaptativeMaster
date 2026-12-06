@@ -27,6 +27,12 @@ export function getWsBaseUrl(): string {
 export async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE_URL}${path}`, options);
   if (!res.ok) {
+    if (res.status === 401 && !path.includes('/usuarios/login') && typeof window !== 'undefined') {
+      localStorage.removeItem('token');
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
+    }
     const errorData = await res.json().catch(() => ({}));
     throw new Error(errorData.detail || `API error: ${res.status}`);
   }

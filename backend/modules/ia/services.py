@@ -1,3 +1,4 @@
+import asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from fastapi import HTTPException
@@ -8,6 +9,17 @@ from sqlalchemy.orm import selectinload
 from . import models, schemas
 from modules.compartido.openrouter_client import chat_completion, chat_completion_json
 from modules.compartido.prompts import TUTOR_SYSTEM_PROMPT, RUTA_GENERATION_PROMPT
+
+# Locks en memoria (Single-Flight) para evitar generaciones IA duplicadas sobre la misma lección
+_INFLIGHT_LOCKS: dict[str, asyncio.Lock] = {}
+
+
+def _get_inflight_lock(key: str) -> asyncio.Lock:
+    lock = _INFLIGHT_LOCKS.get(key)
+    if lock is None:
+        lock = asyncio.Lock()
+        _INFLIGHT_LOCKS[key] = lock
+    return lock
 
 async def listar_rutas(db: AsyncSession, usuario_id: UUID) -> List[models.RutaAprendizaje]:
     result = await db.execute(
@@ -374,83 +386,94 @@ async def generar_contenido_leccion(
 ) -> models.Leccion:
     from modules.compartido.prompts import LECCION_CONTENT_GENERATION_PROMPT
     from modules.compartido.openrouter_client import chat_completion_json
+    from modules.compartido.youtube_search import buscar_video_youtube_unico
+    from sqlalchemy.orm.attributes import flag_modified
     
-    # 1. Obtener la lección y su ruta validando pertenencia
+    # 1. Obtener la lección y validar pertenencia
     if usuario_id is not None:
         leccion = await obtener_leccion_de_usuario(db, leccion_id, usuario_id)
     else:
         leccion = await obtener_leccion_por_id(db, leccion_id)
-    result = await db.execute(select(models.RutaAprendizaje).where(models.RutaAprendizaje.id == leccion.ruta_id))
-    ruta = result.scalars().first()
-    
-    if not ruta:
-        raise HTTPException(status_code=404, detail="Ruta no encontrada para esta lección")
 
-    # 2. Preparar el prompt
-    prompt = LECCION_CONTENT_GENERATION_PROMPT.format(
-        tema_ruta=ruta.tema,
-        titulo_leccion=leccion.titulo,
-        nivel=ruta.nivel_objetivo,
-        dificultad=leccion.dificultad,
-        resumen=leccion.contenido.get("resumen", "") if leccion.contenido else ""
-    )
+    # Fast-path: si ya tiene teoría generada en BD, devolver de inmediato
+    if isinstance(leccion.contenido, dict) and leccion.contenido.get("teoria"):
+        return leccion
 
-    # 3. Recopilar URLs de videos ya usados en la ruta para deduplicar y lanzar LLM + YouTube en paralelo
-    import asyncio
-    from modules.compartido.youtube_search import buscar_video_youtube_unico
+    # Single-Flight Lock por lección: evita que 2 peticiones simultáneas generen lo mismo
+    lock = _get_inflight_lock(f"leccion:{leccion_id}")
+    async with lock:
+        # Re-leer desde BD tras adquirir el lock por si otra petición concurrente ya lo guardó
+        await db.refresh(leccion)
+        if isinstance(leccion.contenido, dict) and leccion.contenido.get("teoria"):
+            return leccion
 
-    res_otras = await db.execute(
-        select(models.Leccion.contenido).where(
-            models.Leccion.ruta_id == leccion.ruta_id,
-            models.Leccion.id != leccion.id,
+        result = await db.execute(select(models.RutaAprendizaje).where(models.RutaAprendizaje.id == leccion.ruta_id))
+        ruta = result.scalars().first()
+        
+        if not ruta:
+            raise HTTPException(status_code=404, detail="Ruta no encontrada para esta lección")
+
+        # 2. Preparar el prompt
+        prompt = LECCION_CONTENT_GENERATION_PROMPT.format(
+            tema_ruta=ruta.tema,
+            titulo_leccion=leccion.titulo,
+            nivel=ruta.nivel_objetivo,
+            dificultad=leccion.dificultad,
+            resumen=leccion.contenido.get("resumen", "") if leccion.contenido else ""
         )
-    )
-    urls_usadas = [
-        c.get("video_url")
-        for c in res_otras.scalars().all()
-        if isinstance(c, dict) and c.get("video_url")
-    ]
 
-    base_video_query = f"{ruta.tema} {leccion.titulo} tutorial español"
+        # 3. Recopilar URLs de videos ya usados en la ruta para deduplicar y lanzar LLM + YouTube en paralelo
+        res_otras = await db.execute(
+            select(models.Leccion.contenido).where(
+                models.Leccion.ruta_id == leccion.ruta_id,
+                models.Leccion.id != leccion.id,
+            )
+        )
+        urls_usadas = [
+            c.get("video_url")
+            for c in res_otras.scalars().all()
+            if isinstance(c, dict) and c.get("video_url")
+        ]
 
-    llm_task = chat_completion_json(
-        messages=[{"role": "user", "content": prompt}],
-        model_key="ruta",
-        temperature=0.5,
-        max_tokens=4000,
-    )
-    yt_task = buscar_video_youtube_unico(base_video_query, urls_usadas=urls_usadas)
+        base_video_query = f"{ruta.tema} {leccion.titulo} tutorial español"
 
-    llm_result, yt_result = await asyncio.gather(llm_task, yt_task, return_exceptions=True)
+        llm_task = chat_completion_json(
+            messages=[{"role": "user", "content": prompt}],
+            model_key="ruta",
+            temperature=0.5,
+            max_tokens=4000,
+        )
+        yt_task = buscar_video_youtube_unico(base_video_query, urls_usadas=urls_usadas)
 
-    if isinstance(llm_result, Exception):
-        raise HTTPException(status_code=500, detail=f"Error generando contenido de lección: {llm_result}")
+        llm_result, yt_result = await asyncio.gather(llm_task, yt_task, return_exceptions=True)
 
-    contenido_generado = llm_result
-    video_query = str(contenido_generado.get("video_search_query") or "").strip() or base_video_query
-    video_encontrado = None if isinstance(yt_result, Exception) else yt_result
+        if isinstance(llm_result, Exception):
+            raise HTTPException(status_code=500, detail=f"Error generando contenido de lección: {llm_result}")
 
-    # Solo hacer una búsqueda de respaldo si la búsqueda paralela inicial no halló video
-    if not video_encontrado and video_query != base_video_query:
-        video_encontrado = await buscar_video_youtube_unico(video_query, urls_usadas=urls_usadas)
+        contenido_generado = llm_result
+        video_query = str(contenido_generado.get("video_search_query") or "").strip() or base_video_query
+        video_encontrado = None if isinstance(yt_result, Exception) else yt_result
 
-    # 5. Actualizar la lección en DB (haciendo un merge con el contenido existente si lo hay)
-    contenido_actual = dict(leccion.contenido) if leccion.contenido else {}
-    
-    contenido_actual["teoria"] = contenido_generado.get("teoria", "")
-    contenido_actual["video_search_query"] = video_query
-    contenido_actual["video_url"] = video_encontrado["video_url"] if video_encontrado else ""
-    contenido_actual["video_titulo"] = video_encontrado["video_titulo"] if video_encontrado else ""
-    contenido_actual["recursos_extra"] = contenido_generado.get("recursos_extra", [])
-    
-    from sqlalchemy.orm.attributes import flag_modified
-    leccion.contenido = contenido_actual
-    flag_modified(leccion, "contenido")
+        # Solo hacer una búsqueda de respaldo si la búsqueda paralela inicial no halló video
+        if not video_encontrado and video_query != base_video_query:
+            video_encontrado = await buscar_video_youtube_unico(video_query, urls_usadas=urls_usadas)
 
-    await db.commit()
-    await db.refresh(leccion)
-    
-    return leccion
+        # 4. Actualizar la lección en DB (haciendo un merge con el contenido existente si lo hay)
+        contenido_actual = dict(leccion.contenido) if leccion.contenido else {}
+        
+        contenido_actual["teoria"] = contenido_generado.get("teoria", "")
+        contenido_actual["video_search_query"] = video_query
+        contenido_actual["video_url"] = video_encontrado["video_url"] if video_encontrado else ""
+        contenido_actual["video_titulo"] = video_encontrado["video_titulo"] if video_encontrado else ""
+        contenido_actual["recursos_extra"] = contenido_generado.get("recursos_extra", [])
+        
+        leccion.contenido = contenido_actual
+        flag_modified(leccion, "contenido")
+
+        await db.commit()
+        await db.refresh(leccion)
+        
+        return leccion
 
 async def obtener_o_generar_examen_leccion(
     db: AsyncSession,
@@ -485,68 +508,93 @@ async def obtener_o_generar_examen_leccion(
                 preguntas=preguntas_ok,
             )
 
-    # Si no existe, generarlo con IA adaptado a la ruta y lección
-    result = await db.execute(select(models.RutaAprendizaje).where(models.RutaAprendizaje.id == leccion.ruta_id))
-    ruta = result.scalars().first()
-    if not ruta:
-        raise HTTPException(status_code=404, detail="Ruta no encontrada para esta lección")
+    # 2. Single-Flight Lock por examen de lección
+    lock = _get_inflight_lock(f"examen:{leccion_id}")
+    async with lock:
+        await db.refresh(leccion)
+        contenido_actual = dict(leccion.contenido) if leccion.contenido else {}
+        examen_cache = contenido_actual.get("examen")
+        if isinstance(examen_cache, dict) and isinstance(examen_cache.get("preguntas"), list) and len(examen_cache["preguntas"]) > 0:
+            preguntas_ok = [
+                schemas.PreguntaExamen(
+                    pregunta=p.get("pregunta", ""),
+                    opciones=p.get("opciones", []),
+                    respuesta_correcta=int(p.get("respuesta_correcta", 0)),
+                    explicacion=p.get("explicacion", ""),
+                )
+                for p in examen_cache["preguntas"]
+                if p.get("pregunta") and isinstance(p.get("opciones"), list) and len(p.get("opciones", [])) >= 2
+            ]
+            if preguntas_ok:
+                return schemas.ExamenLeccionResponse(
+                    leccion_id=leccion.id,
+                    titulo=leccion.titulo,
+                    tipo=tipo,
+                    preguntas=preguntas_ok,
+                )
 
-    num_preguntas = 5 if tipo == "boss" else 4
-    resumen = contenido_actual.get("resumen", "")
-    objetivos = contenido_actual.get("objetivos", [])
-    if objetivos:
-        resumen = f"{resumen} | Objetivos: {', '.join(objetivos)}".strip(" |")
+        # Si no existe, generarlo con IA adaptado a la ruta y lección
+        result = await db.execute(select(models.RutaAprendizaje).where(models.RutaAprendizaje.id == leccion.ruta_id))
+        ruta = result.scalars().first()
+        if not ruta:
+            raise HTTPException(status_code=404, detail="Ruta no encontrada para esta lección")
 
-    prompt = EXAMEN_GENERATION_PROMPT.format(
-        tema_ruta=ruta.tema,
-        titulo_leccion=leccion.titulo,
-        tipo="Examen Final de Maestría" if tipo == "boss" else "Evaluación de módulo",
-        nivel=ruta.nivel_objetivo,
-        dificultad=leccion.dificultad,
-        resumen=resumen or f"Evaluación de los conceptos clave de {leccion.titulo}",
-        num_preguntas=num_preguntas,
-    )
+        num_preguntas = 5 if tipo == "boss" else 4
+        resumen = contenido_actual.get("resumen", "")
+        objetivos = contenido_actual.get("objetivos", [])
+        if objetivos:
+            resumen = f"{resumen} | Objetivos: {', '.join(objetivos)}".strip(" |")
 
-    try:
-        examen_generado = await chat_completion_json(
-            messages=[{"role": "user", "content": prompt}],
-            model_key="ruta",
-            temperature=0.5,
-            max_tokens=2500,
+        prompt = EXAMEN_GENERATION_PROMPT.format(
+            tema_ruta=ruta.tema,
+            titulo_leccion=leccion.titulo,
+            tipo="Examen Final de Maestría" if tipo == "boss" else "Evaluación de módulo",
+            nivel=ruta.nivel_objetivo,
+            dificultad=leccion.dificultad,
+            resumen=resumen or f"Evaluación de los conceptos clave de {leccion.titulo}",
+            num_preguntas=num_preguntas,
         )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error generando examen con IA: {e}")
 
-    raw_preguntas = examen_generado.get("preguntas", [])
-    preguntas_limpias: list[dict] = []
-    for p in raw_preguntas:
-        opciones = p.get("opciones", [])
-        if not p.get("pregunta") or not isinstance(opciones, list) or len(opciones) < 2:
-            continue
-        idx_corr = int(p.get("respuesta_correcta", 0))
-        if idx_corr < 0 or idx_corr >= len(opciones):
-            idx_corr = 0
-        preguntas_limpias.append({
-            "pregunta": str(p["pregunta"]).strip(),
-            "opciones": [str(o).strip() for o in opciones],
-            "respuesta_correcta": idx_corr,
-            "explicacion": str(p.get("explicacion", "")).strip(),
-        })
+        try:
+            examen_generado = await chat_completion_json(
+                messages=[{"role": "user", "content": prompt}],
+                model_key="ruta",
+                temperature=0.5,
+                max_tokens=2500,
+            )
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Error generando examen con IA: {e}")
 
-    if not preguntas_limpias:
-        raise HTTPException(status_code=500, detail="La IA no pudo estructurar preguntas válidas. Intenta de nuevo.")
+        raw_preguntas = examen_generado.get("preguntas", [])
+        preguntas_limpias: list[dict] = []
+        for p in raw_preguntas:
+            opciones = p.get("opciones", [])
+            if not p.get("pregunta") or not isinstance(opciones, list) or len(opciones) < 2:
+                continue
+            idx_corr = int(p.get("respuesta_correcta", 0))
+            if idx_corr < 0 or idx_corr >= len(opciones):
+                idx_corr = 0
+            preguntas_limpias.append({
+                "pregunta": str(p["pregunta"]).strip(),
+                "opciones": [str(o).strip() for o in opciones],
+                "respuesta_correcta": idx_corr,
+                "explicacion": str(p.get("explicacion", "")).strip(),
+            })
 
-    contenido_actual["examen"] = {"preguntas": preguntas_limpias}
-    leccion.contenido = contenido_actual
-    flag_modified(leccion, "contenido")
-    await db.commit()
+        if not preguntas_limpias:
+            raise HTTPException(status_code=500, detail="La IA no pudo estructurar preguntas válidas. Intenta de nuevo.")
 
-    return schemas.ExamenLeccionResponse(
-        leccion_id=leccion.id,
-        titulo=leccion.titulo,
-        tipo=tipo,
-        preguntas=[schemas.PreguntaExamen(**p) for p in preguntas_limpias],
-    )
+        contenido_actual["examen"] = {"preguntas": preguntas_limpias}
+        leccion.contenido = contenido_actual
+        flag_modified(leccion, "contenido")
+        await db.commit()
+
+        return schemas.ExamenLeccionResponse(
+            leccion_id=leccion.id,
+            titulo=leccion.titulo,
+            tipo=tipo,
+            preguntas=[schemas.PreguntaExamen(**p) for p in preguntas_limpias],
+        )
 
 
 MINIJUEGO_SCHEMAS = {
@@ -681,58 +729,72 @@ async def obtener_o_generar_minijuego_leccion(
             datos_minijuego=datos_cache,
         )
 
-    # 2. Si no existen, generarlos bajo demanda con IA
-    result = await db.execute(select(models.RutaAprendizaje).where(models.RutaAprendizaje.id == leccion.ruta_id))
-    ruta = result.scalars().first()
-    if not ruta:
-        raise HTTPException(status_code=404, detail="Ruta no encontrada para esta lección")
+    # 2. Single-Flight Lock por minijuego de lección
+    lock = _get_inflight_lock(f"minijuego:{leccion_id}")
+    async with lock:
+        await db.refresh(leccion)
+        contenido_actual = dict(leccion.contenido) if leccion.contenido else {}
+        datos_cache = _normalizar_datos_minijuego(tipo_minijuego, contenido_actual.get("datos_minijuego"))
+        if datos_cache is not None:
+            return schemas.MinijuegoLeccionResponse(
+                leccion_id=leccion.id,
+                titulo=leccion.titulo,
+                tipo_minijuego=tipo_minijuego,
+                datos_minijuego=datos_cache,
+            )
 
-    resumen = contenido_actual.get("resumen", "")
-    objetivos = contenido_actual.get("objetivos", [])
-    if objetivos:
-        resumen = f"{resumen} | Objetivos: {', '.join(objetivos)}".strip(" |")
+        # Si no existen, generarlos bajo demanda con IA
+        result = await db.execute(select(models.RutaAprendizaje).where(models.RutaAprendizaje.id == leccion.ruta_id))
+        ruta = result.scalars().first()
+        if not ruta:
+            raise HTTPException(status_code=404, detail="Ruta no encontrada para esta lección")
 
-    prompt = MINIJUEGO_GENERATION_PROMPT.format(
-        tema_ruta=ruta.tema,
-        modulo_titulo=contenido_actual.get("modulo_titulo", "Módulo de práctica"),
-        titulo_leccion=leccion.titulo,
-        nivel=ruta.nivel_objetivo,
-        dificultad=leccion.dificultad,
-        resumen=resumen or f"Práctica interactiva sobre {leccion.titulo}",
-        tipo_minijuego=tipo_minijuego,
-        esquema_json=MINIJUEGO_SCHEMAS[tipo_minijuego],
-    )
+        resumen = contenido_actual.get("resumen", "")
+        objetivos = contenido_actual.get("objetivos", [])
+        if objetivos:
+            resumen = f"{resumen} | Objetivos: {', '.join(objetivos)}".strip(" |")
 
-    try:
-        raw_json = await chat_completion_json(
-            messages=[{"role": "user", "content": prompt}],
-            model_key="ruta",
-            temperature=0.55,
-            max_tokens=2500,
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error generando minijuego con IA: {e}")
-
-    datos_limpios = _normalizar_datos_minijuego(tipo_minijuego, raw_json)
-    if datos_limpios is None:
-        raise HTTPException(
-            status_code=500,
-            detail="La IA no devolvió datos válidos para el minijuego. Intenta de nuevo."
+        prompt = MINIJUEGO_GENERATION_PROMPT.format(
+            tema_ruta=ruta.tema,
+            modulo_titulo=contenido_actual.get("modulo_titulo", "Módulo de práctica"),
+            titulo_leccion=leccion.titulo,
+            nivel=ruta.nivel_objetivo,
+            dificultad=leccion.dificultad,
+            resumen=resumen or f"Práctica interactiva sobre {leccion.titulo}",
+            tipo_minijuego=tipo_minijuego,
+            esquema_json=MINIJUEGO_SCHEMAS[tipo_minijuego],
         )
 
-    # 3. Guardar en caché dentro de leccion.contenido
-    contenido_actual["tipo_minijuego"] = tipo_minijuego
-    contenido_actual["datos_minijuego"] = datos_limpios
-    leccion.contenido = contenido_actual
-    flag_modified(leccion, "contenido")
-    await db.commit()
+        try:
+            raw_json = await chat_completion_json(
+                messages=[{"role": "user", "content": prompt}],
+                model_key="ruta",
+                temperature=0.55,
+                max_tokens=2500,
+            )
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Error generando minijuego con IA: {e}")
 
-    return schemas.MinijuegoLeccionResponse(
-        leccion_id=leccion.id,
-        titulo=leccion.titulo,
-        tipo_minijuego=tipo_minijuego,
-        datos_minijuego=datos_limpios,
-    )
+        datos_limpios = _normalizar_datos_minijuego(tipo_minijuego, raw_json)
+        if datos_limpios is None:
+            raise HTTPException(
+                status_code=500,
+                detail="La IA no devolvió datos válidos para el minijuego. Intenta de nuevo."
+            )
+
+        # 3. Guardar en caché dentro de leccion.contenido
+        contenido_actual["tipo_minijuego"] = tipo_minijuego
+        contenido_actual["datos_minijuego"] = datos_limpios
+        leccion.contenido = contenido_actual
+        flag_modified(leccion, "contenido")
+        await db.commit()
+
+        return schemas.MinijuegoLeccionResponse(
+            leccion_id=leccion.id,
+            titulo=leccion.titulo,
+            tipo_minijuego=tipo_minijuego,
+            datos_minijuego=datos_limpios,
+        )
 
 
 def _normalizar_lecciones_generadas(ruta_generada: dict, nivel_default: str) -> List[schemas.LeccionPreviewItem]:

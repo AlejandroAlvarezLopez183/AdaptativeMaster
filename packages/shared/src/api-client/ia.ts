@@ -1,6 +1,21 @@
 import { apiFetch } from './index';
 import { RutasResponse, RutaDetalle, TutorChatRequest, TutorChatResponse, TutorConversacionResumen, ExamenLeccionResponse, MinijuegoLeccionResponse, ExpandirRutaResponse, LeccionPreviewItem, RutaPreviewResponse } from '../types/api';
 
+// Deduplicación de peticiones IA en vuelo (evita re-generaciones duplicadas al salir/volver o en StrictMode)
+const inFlightRequests = new Map<string, Promise<any>>();
+
+function dedupeInFlight<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
+  const existing = inFlightRequests.get(key);
+  if (existing) {
+    return existing as Promise<T>;
+  }
+  const promise = fetcher().finally(() => {
+    inFlightRequests.delete(key);
+  });
+  inFlightRequests.set(key, promise);
+  return promise;
+}
+
 export const iaClient = {
   getRutas: (token: string) => 
     apiFetch<RutasResponse>('/ia/rutas', {
@@ -18,22 +33,28 @@ export const iaClient = {
     }),
 
   generarContenidoLeccion: (leccionId: string, token: string) =>
-    apiFetch<any>(`/ia/lecciones/${leccionId}/generar_contenido`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` }
-    }),
+    dedupeInFlight(`generar-contenido:${leccionId}`, () =>
+      apiFetch<any>(`/ia/lecciones/${leccionId}/generar_contenido`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      })
+    ),
 
   generarExamenLeccion: (leccionId: string, token: string) =>
-    apiFetch<ExamenLeccionResponse>(`/ia/lecciones/${leccionId}/examen`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` }
-    }),
+    dedupeInFlight(`generar-examen:${leccionId}`, () =>
+      apiFetch<ExamenLeccionResponse>(`/ia/lecciones/${leccionId}/examen`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      })
+    ),
 
   generarMinijuegoLeccion: (leccionId: string, token: string) =>
-    apiFetch<MinijuegoLeccionResponse>(`/ia/lecciones/${leccionId}/minijuego`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` }
-    }),
+    dedupeInFlight(`generar-minijuego:${leccionId}`, () =>
+      apiFetch<MinijuegoLeccionResponse>(`/ia/lecciones/${leccionId}/minijuego`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      })
+    ),
 
 
   getConversacionesTutor: (token: string) =>
@@ -86,15 +107,19 @@ export const iaClient = {
     objetivo?: string;
     estilo_aprendizaje?: string;
     tono_tutor?: string;
-  }, token: string) =>
-    apiFetch<RutaPreviewResponse>('/ia/rutas/preview', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`
-      },
-      body: JSON.stringify(data)
-    }),
+  }, token: string) => {
+    const key = `preview:${data.tema.trim().toLowerCase()}|${data.nivel_objetivo}|${data.tiempo || ''}|${data.objetivo || ''}|${data.estilo_aprendizaje || ''}|${data.tono_tutor || ''}`;
+    return dedupeInFlight(key, () =>
+      apiFetch<RutaPreviewResponse>('/ia/rutas/preview', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify(data)
+      })
+    );
+  },
 
   confirmarRuta: (data: {
     tema: string;

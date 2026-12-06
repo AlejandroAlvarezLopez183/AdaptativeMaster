@@ -46,19 +46,19 @@ La solución combina **protección en el backend (fuente de verdad)** + **dedupl
 
 ## 3. Plan de Implementación por Bloques
 
-### Bloque 1: Single-Flight Lock en Backend (`backend/modules/ia/services.py`) `[ ]`
-- [ ] Implementar un helper reutilizable `_run_single_flight(registry, key, coro_factory)` con `asyncio.Task` y limpieza en `finally`.
-- [ ] Proteger `generar_contenido_leccion(db, leccion_id, usuario_id)`:
+### Bloque 1: Single-Flight Lock en Backend (`backend/modules/ia/services.py`) `[x]`
+- [x] Implementar un helper reutilizable `_get_inflight_lock(key)` con `asyncio.Lock` por recurso.
+- [x] Proteger `generar_contenido_leccion(db, leccion_id, usuario_id)`:
   - Verificar primero si `leccion.contenido.get("teoria")` ya existe en BD (si existe, retornarlo sin llamar a la IA).
-  - Si ya hay una generación en curso para `leccion_id`, esperar esa tarea en lugar de abrir una segunda llamada a OpenRouter + `yt-dlp`.
-- [ ] Aplicar el mismo bloqueo a `obtener_o_generar_examen_leccion` y `obtener_o_generar_minijuego_leccion` por `leccion_id`.
+  - Si ya hay una generación en curso para `leccion_id`, esperar el lock y re-leer desde BD en lugar de abrir una segunda llamada a OpenRouter + `yt-dlp`.
+- [x] Aplicar el mismo bloqueo a `obtener_o_generar_examen_leccion` y `obtener_o_generar_minijuego_leccion` por `leccion_id`.
 
-### Bloque 2: Deduplicación de Promesas en Frontend (`packages/shared` / vistas IA) `[ ]`
-- [ ] Agregar un mapa de promesas en curso (*in-flight*) en `packages/shared/src/clients/ia.ts` para `generarContenidoLeccion`, `obtenerExamenLeccion` y `generarMinijuegoLeccion`.
-- [ ] En `NuevaRutaWizard.tsx`, evitar duplicar `previsualizarRuta` si ya existe una solicitud idéntica en curso (incluyendo doble montaje en `StrictMode`).
+### Bloque 2: Deduplicación de Promesas en Frontend (`packages/shared/src/api-client/ia.ts`) `[x]`
+- [x] Agregar un mapa de promesas en curso (*in-flight*) en `packages/shared/src/api-client/ia.ts` (`dedupeInFlight`) para `generarContenidoLeccion`, `generarExamenLeccion`, `generarMinijuegoLeccion` y `previsualizarRuta`.
+- [x] Evitar duplicar `previsualizarRuta` si ya existe una solicitud idéntica en curso (incluyendo doble montaje en `StrictMode`).
 
-### Bloque 3: Limpieza de `GET /api/usuarios/me` en `Dashboard.tsx` `[ ]`
-- [ ] Cambiar el `useEffect` de carga inicial de usuario en `Dashboard.tsx` para ejecutarse una sola vez al montar (`[]`), eliminando las llamadas repetidas a `/api/usuarios/me` en cada clic del menú lateral.
+### Bloque 3: Limpieza de `GET /api/usuarios/me` en `Dashboard.tsx` `[x]`
+- [x] Cambiar el `useEffect` de carga inicial de usuario en `Dashboard.tsx` para ejecutarse una sola vez al montar (`[]`), eliminando las llamadas repetidas a `/api/usuarios/me` en cada clic del menú lateral.
 
 ---
 

@@ -139,16 +139,29 @@ def _extract_json(raw: str) -> dict:
                 except json.JSONDecodeError:
                     pass
 
-    # Intento 4: Extracción entre la primera '{' y la última '}'
+    # Intento 4: Extracción entre la primera '{' y la última '}' (estricto y luego lenient strict=False)
     start_idx = cleaned.find("{")
     end_idx = cleaned.rfind("}")
     if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
-        try:
-            parsed = json.loads(cleaned[start_idx : end_idx + 1])
-            if isinstance(parsed, dict):
-                return parsed
-        except json.JSONDecodeError:
-            pass
+        snippet = cleaned[start_idx : end_idx + 1]
+        for strict_mode in (True, False):
+            try:
+                parsed = json.loads(snippet, strict=strict_mode)
+                if isinstance(parsed, dict):
+                    return parsed
+            except json.JSONDecodeError:
+                pass
+
+    # Intento 5: JSON ligeramente truncado pero con bloque "teoria" aprovechable
+    if '"teoria"' in cleaned:
+        m = re.search(r'"teoria"\s*:\s*"((?:[^"\\]|\\.)*)', cleaned, flags=re.DOTALL)
+        if m and len(m.group(1)) > 200:
+            raw_teoria = m.group(1)
+            try:
+                teoria_dec = json.loads(f'"{raw_teoria}"', strict=False)
+            except json.JSONDecodeError:
+                teoria_dec = raw_teoria.replace("\\n", "\n").replace('\\"', '"')
+            return {"teoria": teoria_dec, "video_search_query": "", "recursos_extra": []}
 
     raise ValueError(
         f"No se pudo extraer un objeto JSON válido (longitud={len(raw)} chars). "
@@ -163,6 +176,7 @@ async def _call_openrouter(
     temperature: float,
     max_tokens: int,
     response_format: dict | None = None,
+    include_reasoning_opt: bool = True,
 ) -> str | None:
     """
     Ejecuta una petición a OpenRouter usando `openrouter/free` (o fallback nativo `models`).
@@ -176,9 +190,10 @@ async def _call_openrouter(
         "messages": messages,
         "temperature": temperature,
         "max_tokens": effective_max_tokens,
-        # Pedir a OpenRouter que minimice y excluya tokens de razonamiento interno de la salida visible
-        "reasoning": {"effort": "low", "exclude": True},
     }
+    if include_reasoning_opt:
+        # Pedir a OpenRouter que minimice y excluya tokens de razonamiento interno de la salida visible
+        payload["reasoning"] = {"effort": "low", "exclude": True}
 
     if len(models) == 1:
         payload["model"] = models[0]
@@ -251,7 +266,7 @@ async def chat_completion(
     temperature: float = 0.7,
     max_tokens: int = 1500,
     response_format: dict | None = None,
-    max_attempts: int = 3,
+    max_attempts: int = 4,
 ) -> str:
     """
     Llama a OpenRouter usando exclusivamente modelos gratuitos (`openrouter/free`).
@@ -269,6 +284,7 @@ async def chat_completion(
                 temperature=temperature,
                 max_tokens=max_tokens,
                 response_format=response_format,
+                include_reasoning_opt=(attempt == 1),
             )
             if result is not None:
                 return result
@@ -287,14 +303,13 @@ async def chat_completion_json(
     model_key: str = "ruta",
     temperature: float = 0.3,
     max_tokens: int = 8000,
-    max_attempts: int = 3,
+    max_attempts: int = 5,
 ) -> dict:
     """
     Solicita y parsea JSON válido usando exclusivamente modelos gratuitos (`openrouter/free`).
-    - Intento 1: envía `response_format={"type": "json_object"}` para priorizar modelos
-      gratuitos con soporte nativo de JSON estructurado.
-    - Intentos siguientes: si falla o el JSON viene truncado, reintenta sin `response_format`
-      (pool completo de `openrouter/free`) y extrae el bloque JSON automáticamente.
+    - Intento 1: envía `response_format={"type": "json_object"}` y `reasoning.exclude=True`.
+    - Intentos siguientes: si el proveedor gratuito devuelve vacío (ej. modelos nemotron) o
+      JSON inválido, reintenta sin restricciones de `response_format` ni `reasoning`.
     """
     models = _resolve_free_models(model_key)
     last_error: Exception | None = None
@@ -309,6 +324,7 @@ async def chat_completion_json(
                 temperature=temperature,
                 max_tokens=max_tokens,
                 response_format=fmt,
+                include_reasoning_opt=(attempt == 1),
             )
 
             if raw is not None:
