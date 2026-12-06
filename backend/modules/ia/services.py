@@ -386,7 +386,7 @@ async def generar_contenido_leccion(
 ) -> models.Leccion:
     from modules.compartido.prompts import LECCION_CONTENT_GENERATION_PROMPT
     from modules.compartido.openrouter_client import chat_completion_json
-    from modules.compartido.youtube_search import buscar_video_youtube_unico
+    from modules.compartido.youtube_search import buscar_video_youtube_unico, limpiar_query_educativa
     from sqlalchemy.orm.attributes import flag_modified
     
     # 1. Obtener la lección y validar pertenencia
@@ -435,7 +435,8 @@ async def generar_contenido_leccion(
             if isinstance(c, dict) and c.get("video_url")
         ]
 
-        base_video_query = f"{ruta.tema} {leccion.titulo} tutorial español"
+        base_video_query = limpiar_query_educativa(ruta.tema, leccion.titulo)
+        keywords_tema = [ruta.tema, leccion.titulo]
 
         llm_task = chat_completion_json(
             messages=[{"role": "user", "content": prompt}],
@@ -443,7 +444,11 @@ async def generar_contenido_leccion(
             temperature=0.5,
             max_tokens=4000,
         )
-        yt_task = buscar_video_youtube_unico(base_video_query, urls_usadas=urls_usadas)
+        yt_task = buscar_video_youtube_unico(
+            base_video_query,
+            urls_usadas=urls_usadas,
+            palabras_clave_requeridas=keywords_tema,
+        )
 
         llm_result, yt_result = await asyncio.gather(llm_task, yt_task, return_exceptions=True)
 
@@ -454,9 +459,19 @@ async def generar_contenido_leccion(
         video_query = str(contenido_generado.get("video_search_query") or "").strip() or base_video_query
         video_encontrado = None if isinstance(yt_result, Exception) else yt_result
 
-        # Solo hacer una búsqueda de respaldo si la búsqueda paralela inicial no halló video
+        # Si la búsqueda paralela inicial no halló video relevante, intentar con la query corta de la IA y luego con el tema general
         if not video_encontrado and video_query != base_video_query:
-            video_encontrado = await buscar_video_youtube_unico(video_query, urls_usadas=urls_usadas)
+            video_encontrado = await buscar_video_youtube_unico(
+                video_query,
+                urls_usadas=urls_usadas,
+                palabras_clave_requeridas=keywords_tema,
+            )
+        if not video_encontrado:
+            video_encontrado = await buscar_video_youtube_unico(
+                f"{ruta.tema} tutorial español",
+                urls_usadas=urls_usadas,
+                palabras_clave_requeridas=[ruta.tema],
+            )
 
         # 4. Actualizar la lección en DB (haciendo un merge con el contenido existente si lo hay)
         contenido_actual = dict(leccion.contenido) if leccion.contenido else {}
@@ -474,6 +489,80 @@ async def generar_contenido_leccion(
         await db.refresh(leccion)
         
         return leccion
+
+
+async def cambiar_video_leccion(
+    db: AsyncSession,
+    leccion_id: UUID,
+    usuario_id: UUID
+) -> models.Leccion:
+    """
+    Busca un video alternativo de YouTube para la lección actual descartando el video
+    actual, los previamente descartados y los ya usados en otras lecciones de la ruta.
+    """
+    from modules.compartido.youtube_search import buscar_video_youtube_unico, limpiar_query_educativa
+    from sqlalchemy.orm.attributes import flag_modified
+
+    leccion = await obtener_leccion_de_usuario(db, leccion_id, usuario_id)
+    result = await db.execute(select(models.RutaAprendizaje).where(models.RutaAprendizaje.id == leccion.ruta_id))
+    ruta = result.scalars().first()
+    if not ruta:
+        raise HTTPException(status_code=404, detail="Ruta no encontrada para esta lección")
+
+    contenido_actual = dict(leccion.contenido) if leccion.contenido else {}
+    video_anterior = str(contenido_actual.get("video_url") or "").strip()
+    descartados = list(contenido_actual.get("videos_descartados") or [])
+    if video_anterior and video_anterior not in descartados:
+        descartados.append(video_anterior)
+
+    res_otras = await db.execute(
+        select(models.Leccion.contenido).where(
+            models.Leccion.ruta_id == leccion.ruta_id,
+            models.Leccion.id != leccion.id,
+        )
+    )
+    urls_usadas = [
+        c.get("video_url")
+        for c in res_otras.scalars().all()
+        if isinstance(c, dict) and c.get("video_url")
+    ] + descartados
+
+    keywords_tema = [ruta.tema, leccion.titulo]
+    query_principal = str(contenido_actual.get("video_search_query") or "").strip()
+    query_limpia = limpiar_query_educativa(ruta.tema, leccion.titulo)
+
+    candidatas = []
+    for q in (query_principal, query_limpia, f"{ruta.tema} tutorial español"):
+        if q and q not in candidatas:
+            candidatas.append(q)
+
+    video_nuevo = None
+    for idx, q in enumerate(candidatas):
+        kws = keywords_tema if idx < 2 else [ruta.tema]
+        video_nuevo = await buscar_video_youtube_unico(
+            q,
+            urls_usadas=urls_usadas,
+            max_results=12,
+            palabras_clave_requeridas=kws,
+        )
+        if video_nuevo:
+            break
+
+    if not video_nuevo:
+        raise HTTPException(
+            status_code=404,
+            detail="No se encontró otro video relevante distinto en YouTube para esta lección."
+        )
+
+    contenido_actual["video_url"] = video_nuevo["video_url"]
+    contenido_actual["video_titulo"] = video_nuevo["video_titulo"]
+    contenido_actual["videos_descartados"] = descartados[-15:]
+    leccion.contenido = contenido_actual
+    flag_modified(leccion, "contenido")
+
+    await db.commit()
+    await db.refresh(leccion)
+    return leccion
 
 async def obtener_o_generar_examen_leccion(
     db: AsyncSession,

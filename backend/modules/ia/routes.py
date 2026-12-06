@@ -181,6 +181,14 @@ async def generar_contenido_leccion_endpoint(
 ):
     return await services.generar_contenido_leccion(db, leccion_id, current_user.id)
 
+@router.post("/lecciones/{leccion_id}/cambiar-video", response_model=schemas.LeccionResponse)
+async def cambiar_video_leccion_endpoint(
+    leccion_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user)
+):
+    return await services.cambiar_video_leccion(db, leccion_id, current_user.id)
+
 @router.post("/lecciones/{leccion_id}/examen", response_model=schemas.ExamenLeccionResponse)
 async def obtener_o_generar_examen_endpoint(
     leccion_id: UUID,

@@ -24,6 +24,24 @@ export function LeccionContenidoView({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [cambiandoVideo, setCambiandoVideo] = useState(false);
+  const [videoNotice, setVideoNotice] = useState<string | null>(null);
+
+  const handleCambiarVideo = async () => {
+    if (!leccionId || cambiandoVideo) return;
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    setCambiandoVideo(true);
+    setVideoNotice(null);
+    try {
+      const updated = await iaClient.cambiarVideoLeccion(leccionId, token);
+      setLesson(updated);
+    } catch (err: any) {
+      setVideoNotice(err?.message || "No se encontró otro video alternativo en este momento.");
+    } finally {
+      setCambiandoVideo(false);
+    }
+  };
 
   useEffect(() => {
     if (!isGenerating) {
@@ -293,24 +311,49 @@ export function LeccionContenidoView({
                   background: '#F8FAFC',
                   borderTop: '1px solid #E2E8F0'
                 }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: '#0F172A' }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: '#0F172A', flex: 1, minWidth: 180 }}>
                     {lesson.contenido?.video_titulo || "Video recomendado para esta lección"}
                   </span>
-                  <a
-                    href={ytSearchHref}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 600,
-                      color: '#2563EB',
-                      textDecoration: 'none',
-                      whiteSpace: 'nowrap'
-                    }}
-                  >
-                    Ver más explicaciones en YouTube ↗
-                  </a>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={handleCambiarVideo}
+                      disabled={cambiandoVideo}
+                      style={{
+                        background: '#FFFFFF',
+                        border: '1px solid #CBD5E1',
+                        color: cambiandoVideo ? '#94A3B8' : '#334155',
+                        borderRadius: 7,
+                        padding: '5px 11px',
+                        fontSize: 12,
+                        fontWeight: 600,
+                        cursor: cambiandoVideo ? 'wait' : 'pointer',
+                        whiteSpace: 'nowrap'
+                      }}
+                    >
+                      {cambiandoVideo ? 'Buscando otro video...' : '↻ Buscar otro video'}
+                    </button>
+                    <a
+                      href={ytSearchHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 600,
+                        color: '#2563EB',
+                        textDecoration: 'none',
+                        whiteSpace: 'nowrap'
+                      }}
+                    >
+                      Ver más en YouTube ↗
+                    </a>
+                  </div>
                 </div>
+                {videoNotice && (
+                  <div style={{ padding: '8px 18px', background: '#FFFBEB', borderTop: '1px solid #FDE68A', color: '#92400E', fontSize: 12.5 }}>
+                    {videoNotice}
+                  </div>
+                )}
               </div>
             );
           }

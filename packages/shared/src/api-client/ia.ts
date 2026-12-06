@@ -40,6 +40,14 @@ export const iaClient = {
       })
     ),
 
+  cambiarVideoLeccion: (leccionId: string, token: string) =>
+    dedupeInFlight(`cambiar-video:${leccionId}`, () =>
+      apiFetch<any>(`/ia/lecciones/${leccionId}/cambiar-video`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      })
+    ),
+
   generarExamenLeccion: (leccionId: string, token: string) =>
     dedupeInFlight(`generar-examen:${leccionId}`, () =>
       apiFetch<ExamenLeccionResponse>(`/ia/lecciones/${leccionId}/examen`, {
