@@ -116,6 +116,27 @@ async def contar_participantes(db: AsyncSession, sesion_id: UUID) -> int:
     )
     return result.scalar() or 0
 
+
+async def contar_participantes_por_sesiones(
+    db: AsyncSession,
+    sesion_ids: List[UUID]
+) -> dict[UUID, int]:
+    """Cuenta participantes conectados para múltiples salas en una sola consulta (evita N+1)."""
+    if not sesion_ids:
+        return {}
+    result = await db.execute(
+        select(
+            ParticipantesSesion.sesion_id,
+            func.count(ParticipantesSesion.id)
+        )
+        .where(
+            ParticipantesSesion.sesion_id.in_(sesion_ids),
+            ParticipantesSesion.conectado == True
+        )
+        .group_by(ParticipantesSesion.sesion_id)
+    )
+    return {row[0]: int(row[1]) for row in result.all()}
+
 async def guardar_mensaje(
     db: AsyncSession, 
     sesion_id: UUID, 

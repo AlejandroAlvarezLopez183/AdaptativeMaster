@@ -218,21 +218,21 @@ async def listar_salas_publicas(
     creadores_ids = list({s.creador_id for s in sesiones_db})
     usuarios = await usuarios_services.obtener_usuarios_por_ids(db, creadores_ids)
     creadores_dict = {u.id: u.nombre for u in usuarios}
+    conteos = await repository.contar_participantes_por_sesiones(db, [s.id for s in sesiones_db])
 
-    items = []
-    for s in sesiones_db:
-        participantes_count = await repository.contar_participantes(db, s.id)
-        items.append(schemas.SesionListItem(
+    return [
+        schemas.SesionListItem(
             id=str(s.id),
             creador_id=str(s.creador_id),
             creador_nombre=creadores_dict.get(s.creador_id, "Estudiante"),
             tema=s.tema,
             codigo_invitacion=s.codigo_invitacion,
             estado=s.estado,
-            participantes_count=participantes_count,
+            participantes_count=conteos.get(s.id, 0),
             creada_en=s.creada_en
-        ))
-    return items
+        )
+        for s in sesiones_db
+    ]
 
 
 async def listar_mis_sesiones(
@@ -246,21 +246,21 @@ async def listar_mis_sesiones(
     creadores_ids = list({s.creador_id for s in sesiones_db})
     usuarios = await usuarios_services.obtener_usuarios_por_ids(db, creadores_ids)
     creadores_dict = {u.id: u.nombre for u in usuarios}
+    conteos = await repository.contar_participantes_por_sesiones(db, [s.id for s in sesiones_db])
 
-    items = []
-    for s in sesiones_db:
-        participantes_count = await repository.contar_participantes(db, s.id)
-        items.append(schemas.SesionListItem(
+    return [
+        schemas.SesionListItem(
             id=str(s.id),
             creador_id=str(s.creador_id),
             creador_nombre=creadores_dict.get(s.creador_id, "Estudiante"),
             tema=s.tema,
             codigo_invitacion=s.codigo_invitacion,
             estado=s.estado,
-            participantes_count=participantes_count,
+            participantes_count=conteos.get(s.id, 0),
             creada_en=s.creada_en
-        ))
-    return items
+        )
+        for s in sesiones_db
+    ]
 
 
 async def generar_reto_ia_sala(

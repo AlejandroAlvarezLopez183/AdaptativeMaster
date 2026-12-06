@@ -27,6 +27,8 @@ class ConnectionManager:
         self.room_notes: Dict[str, str] = {}
         # Map: room_identifier -> lista de preguntas IA generadas para el reto de la sala
         self.room_challenges: Dict[str, List[dict]] = {}
+        # Map: room_identifier -> estado sincronizado del Pomodoro grupal
+        self.room_pomodoro: Dict[str, dict] = {}
 
     def _unique_users(self, room_id: str) -> List[Dict[str, str]]:
         seen = {}
@@ -64,6 +66,16 @@ class ConnectionManager:
                     "type": "retos_generados",
                     "preguntas": self.room_challenges[room_id],
                     "generado_por": "Sistema"
+                }))
+            except Exception:
+                pass
+
+        # Enviar estado actual del Pomodoro grupal si está configurado
+        if room_id in self.room_pomodoro:
+            try:
+                await websocket.send_text(json.dumps({
+                    "type": "pomodoro_actualizado",
+                    **self.room_pomodoro[room_id]
                 }))
             except Exception:
                 pass
@@ -195,8 +207,17 @@ async def salir_de_sesion(
     user: usuarios_models.Usuario = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    """Marca la desconexión del usuario en la sala."""
+    """Marca la desconexión del usuario en la sala y notifica vía WebSocket."""
     await services.salir_de_sala(db, sesion_id, user.id)
+    room_key = str(sesion_id)
+    usuarios_unicos = [u for u in manager._unique_users(room_key) if u["id"] != str(user.id)]
+    await manager.broadcast(room_key, {
+        "type": "usuario_desconectado",
+        "user_id": str(user.id),
+        "user_name": user.nombre,
+        "conectados_count": len(usuarios_unicos),
+        "usuarios": usuarios_unicos
+    })
     return {"status": "ok", "message": "Has salido de la sesión"}
 
 
@@ -211,6 +232,7 @@ async def finalizar_sesion(
     room_key = str(sesion_id)
     manager.room_notes.pop(room_key, None)
     manager.room_challenges.pop(room_key, None)
+    manager.room_pomodoro.pop(room_key, None)
     await manager.broadcast(room_key, {
         "type": "sala_finalizada",
         "message": "El creador ha finalizado esta sala de estudio."
@@ -262,15 +284,24 @@ async def websocket_sala(
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 
-    # 2. Conectar y obtener nombre de usuario
+    # 2. Validar UUID de sala, existencia, estado activa y usuario
+    try:
+        sesion_uuid = UUID(sesion_id)
+    except ValueError:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+
     async with async_session() as db:
         user = await db.get(usuarios_models.Usuario, user_id)
-        user_name = user.nombre if user else "Estudiante"
-        try:
-            sesion_uuid = UUID(sesion_id)
-            await services.repository.agregar_o_reconectar_participante(db, sesion_uuid, user_id)
-        except Exception:
-            pass
+        if not user:
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+            return
+        sesion_db = await services.repository.obtener_sesion_por_id(db, sesion_uuid)
+        if not sesion_db or sesion_db.estado != "activa":
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+            return
+        user_name = user.nombre
+        await services.repository.agregar_o_reconectar_participante(db, sesion_uuid, user_id)
 
     await manager.connect(websocket, sesion_id, str(user_id), user_name)
 
@@ -329,6 +360,28 @@ async def websocket_sala(
                     "contenido": contenido,
                     "emisor_id": str(user_id),
                     "emisor_nombre": user_name
+                })
+
+            # E. Sincronización del Temporizador Pomodoro grupal
+            elif msg_type == "pomodoro_sync":
+                from datetime import datetime
+                modo = str(data.get("modo", "estudio"))
+                if modo not in ("estudio", "descanso"):
+                    modo = "estudio"
+                segundos = max(0, min(3600, int(data.get("segundos_restantes", 1500))))
+                corriendo = bool(data.get("corriendo", False))
+                estado_pomo = {
+                    "modo": modo,
+                    "segundos_restantes": segundos,
+                    "corriendo": corriendo,
+                    "actualizado_en": datetime.utcnow().isoformat() + "Z",
+                    "emisor_id": str(user_id),
+                    "emisor_nombre": user_name,
+                }
+                manager.room_pomodoro[sesion_id] = estado_pomo
+                await manager.broadcast(sesion_id, {
+                    "type": "pomodoro_actualizado",
+                    **estado_pomo
                 })
 
     except WebSocketDisconnect:
