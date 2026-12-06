@@ -109,11 +109,94 @@ body {
 }
 
 @keyframes fade-in-up {
-  from { opacity: 0; transform: translateY(20px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 .animate-fade-in {
-  animation: fade-in-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  animation: fade-in-up 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes view-enter-kf {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.view-enter {
+  animation: view-enter-kf 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes slide-in-right-kf {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.slide-in-right {
+  animation: slide-in-right-kf 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes slide-in-left-kf {
+  from { opacity: 0; transform: translateX(-16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.slide-in-left {
+  animation: slide-in-left-kf 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes tab-fade-kf {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.tab-fade-in {
+  animation: tab-fade-kf 0.18s ease-out both;
+}
+
+@keyframes backdrop-in-kf {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.modal-backdrop-in {
+  animation: backdrop-in-kf 0.16s ease-out both;
+}
+
+@keyframes modal-card-kf {
+  from { opacity: 0; transform: scale(0.96) translateY(6px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.modal-card-in {
+  animation: modal-card-kf 0.19s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes drawer-left-kf {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+.drawer-in-left {
+  animation: drawer-left-kf 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes shimmer-kf {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.skeleton-box {
+  background: linear-gradient(90deg, #F1F5F9 25%, #E2E8F0 50%, #F1F5F9 75%);
+  background-size: 200% 100%;
+  animation: shimmer-kf 1.4s ease-in-out infinite;
+  border-radius: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .view-enter,
+  .slide-in-right,
+  .slide-in-left,
+  .tab-fade-in,
+  .modal-backdrop-in,
+  .modal-card-in,
+  .drawer-in-left,
+  .skeleton-box {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 .auth-container {

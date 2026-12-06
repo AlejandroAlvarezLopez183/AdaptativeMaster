@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BrowserRouter, Routes, Route, Link, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Link, Navigate, useLocation } from "react-router-dom";
 import Login from "./pages/Auth/Login";
 import Register from "./pages/Auth/Register";
 import Dashboard from "./pages/Dashboard/Dashboard";
@@ -1017,10 +1017,14 @@ function PublicOnlyRoute({ children }: { children: JSX.Element }) {
   return children;
 }
 
-export default function App() {
+function AnimatedRoutes() {
+  const location = useLocation();
+  // Mantener la misma clave dentro de /dashboard/* para no desmontar el Dashboard completo al cambiar de sub-vista
+  const routeKey = location.pathname.startsWith("/dashboard") ? "/dashboard" : location.pathname;
+
   return (
-    <BrowserRouter>
-      <Routes>
+    <div key={routeKey} className="view-enter" style={{ minHeight: "100%" }}>
+      <Routes location={location}>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<PublicOnlyRoute><Login /></PublicOnlyRoute>} />
         <Route path="/registro" element={<PublicOnlyRoute><Register /></PublicOnlyRoute>} />
@@ -1028,6 +1032,14 @@ export default function App() {
         <Route path="/dashboard/*" element={<Dashboard />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AnimatedRoutes />
     </BrowserRouter>
   );
 }

@@ -37,6 +37,7 @@ export function ResumenSesionModal({ resumen, onClose }: ResumenSesionModalProps
 
   return (
     <div
+      className="modal-backdrop-in"
       onClick={onClose}
       style={{
         position: "fixed",
@@ -52,6 +53,7 @@ export function ResumenSesionModal({ resumen, onClose }: ResumenSesionModalProps
       }}
     >
       <div
+        className="modal-card-in"
         onClick={(e) => e.stopPropagation()}
         style={{
           background: "#FFFFFF",

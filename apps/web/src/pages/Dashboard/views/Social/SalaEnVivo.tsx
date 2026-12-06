@@ -639,34 +639,36 @@ export function SalaEnVivo({
           </div>
 
           <div style={{ flex: 1, minHeight: 0, padding: 22, overflowY: "auto" }}>
-            {salaTab === "reto" ? (
-              <RetoColaborativoPanel
-                temaSala={sala.tema}
-                retos={retos}
-                indiceReto={indiceReto}
-                opcionSeleccionada={opcionSeleccionada}
-                retoRespondido={retoRespondido}
-                retoFinalizado={retoFinalizado}
-                aciertosEquipo={aciertosEquipo}
-                generandoReto={generandoReto}
-                modoReto={modoReto}
-                puntajesDuelo={puntajesDuelo}
-                respondieronCount={respondieronIds.length}
-                totalParticipantes={sala.participantes.length}
-                currentUserId={user?.id}
-                onCambiarModo={handleCambiarModoReto}
-                onGenerarReto={handleGenerarReto}
-                onResponder={handleResponderReto}
-                onSiguiente={handleSiguienteReto}
-              />
-            ) : (
-              <PizarraColaborativaPanel
-                temaSala={sala.tema}
-                contenido={apuntes}
-                ultimoEditor={ultimoEditorPizarra}
-                onChange={handleApuntesChange}
-              />
-            )}
+            <div key={salaTab} className="tab-fade-in" style={{ height: "100%" }}>
+              {salaTab === "reto" ? (
+                <RetoColaborativoPanel
+                  temaSala={sala.tema}
+                  retos={retos}
+                  indiceReto={indiceReto}
+                  opcionSeleccionada={opcionSeleccionada}
+                  retoRespondido={retoRespondido}
+                  retoFinalizado={retoFinalizado}
+                  aciertosEquipo={aciertosEquipo}
+                  generandoReto={generandoReto}
+                  modoReto={modoReto}
+                  puntajesDuelo={puntajesDuelo}
+                  respondieronCount={respondieronIds.length}
+                  totalParticipantes={sala.participantes.length}
+                  currentUserId={user?.id}
+                  onCambiarModo={handleCambiarModoReto}
+                  onGenerarReto={handleGenerarReto}
+                  onResponder={handleResponderReto}
+                  onSiguiente={handleSiguienteReto}
+                />
+              ) : (
+                <PizarraColaborativaPanel
+                  temaSala={sala.tema}
+                  contenido={apuntes}
+                  ultimoEditor={ultimoEditorPizarra}
+                  onChange={handleApuntesChange}
+                />
+              )}
+            </div>
           </div>
         </div>
 
@@ -686,6 +688,7 @@ export function SalaEnVivo({
       {/* Modal de confirmación para acciones destructivas */}
       {confirmAction && (
         <div
+          className="modal-backdrop-in"
           onClick={() => !finalizando && setConfirmAction(null)}
           style={{
             position: "fixed",
@@ -700,6 +703,7 @@ export function SalaEnVivo({
           }}
         >
           <div
+            className="modal-card-in"
             onClick={(e) => e.stopPropagation()}
             style={{
               background: "#FFFFFF",

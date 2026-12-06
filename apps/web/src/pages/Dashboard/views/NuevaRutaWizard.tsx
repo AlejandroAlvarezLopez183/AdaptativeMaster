@@ -67,6 +67,7 @@ export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) 
   const [confirmando, setConfirmando] = useState(false);
   const [previewTrigger, setPreviewTrigger] = useState(0);
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [stepDir, setStepDir] = useState<"forward" | "backward">("forward");
 
   // Contador de segundos durante la generación del temario (Step 7)
   useEffect(() => {
@@ -181,7 +182,17 @@ export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) 
     }
   };
 
-  const nextStep = () => setStep(s => s + 1);
+  const nextStep = () => {
+    setStepDir("forward");
+    setStep((s) => s + 1);
+  };
+
+  const prevStep = () => {
+    setStepDir("backward");
+    setStep((s) => Math.max(1, s - 1));
+  };
+
+  const stepAnimClass = stepDir === "backward" ? "slide-in-left" : "slide-in-right";
 
   return (
     <div className="animate-fade-in" style={{ 
@@ -202,7 +213,7 @@ export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) 
             {step > 1 && (
               <button
                 type="button"
-                onClick={() => setStep((s) => Math.max(1, s - 1))}
+                onClick={prevStep}
                 style={{
                   background: '#FFFFFF',
                   border: '1px solid #CBD5E1',
@@ -242,7 +253,7 @@ export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) 
 
       {/* STEP 1: TEMA */}
       {step === 1 && (
-        <div className="animate-fade-in" style={{
+        <div key="step-1" className={stepAnimClass} style={{
           background: '#FFFFFF',
           border: '1px solid #E2E8F0',
           borderRadius: 14,
@@ -306,7 +317,7 @@ export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) 
 
       {/* STEP 2: NIVEL */}
       {step === 2 && (
-        <div className="animate-fade-in" style={{
+        <div key="step-2" className={stepAnimClass} style={{
           background: '#FFFFFF',
           border: '1px solid #E2E8F0',
           borderRadius: 14,
@@ -406,7 +417,7 @@ export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) 
 
       {/* STEP 3: TIEMPO */}
       {step === 3 && (
-        <div className="animate-fade-in" style={{
+        <div key="step-3" className={stepAnimClass} style={{
           background: '#FFFFFF',
           border: '1px solid #E2E8F0',
           borderRadius: 14,
@@ -465,7 +476,7 @@ export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) 
 
       {/* STEP 4: OBJETIVO */}
       {step === 4 && (
-        <div className="animate-fade-in" style={{
+        <div key="step-4" className={stepAnimClass} style={{
           background: '#FFFFFF',
           border: '1px solid #E2E8F0',
           borderRadius: 14,
@@ -527,7 +538,7 @@ export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) 
 
       {/* STEP 5: ESTILO */}
       {step === 5 && (
-        <div className="animate-fade-in" style={{
+        <div key="step-5" className={stepAnimClass} style={{
           background: '#FFFFFF',
           border: '1px solid #E2E8F0',
           borderRadius: 14,
@@ -589,7 +600,7 @@ export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) 
 
       {/* STEP 6: TONO */}
       {step === 6 && (
-        <div className="animate-fade-in" style={{
+        <div key="step-6" className={stepAnimClass} style={{
           background: '#FFFFFF',
           border: '1px solid #E2E8F0',
           borderRadius: 14,
@@ -648,7 +659,7 @@ export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) 
 
       {/* STEP 7: CREANDO RUTA */}
       {step === 7 && (
-        <div className="animate-fade-in" style={{
+        <div key="step-7" className="view-enter" style={{
           background: '#FFFFFF',
           border: '1px solid #E2E8F0',
           borderRadius: 14,
@@ -759,7 +770,7 @@ export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) 
 
       {/* STEP 8: VISTA PREVIA EDITABLE DEL TEMARIO */}
       {step === 8 && previewData && (
-        <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div key="step-8" className="view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           {/* Cabecera */}
           <div style={{
             background: '#FFFFFF',

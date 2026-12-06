@@ -142,6 +142,24 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [isMobile, setIsMobile] = useState<boolean>(() => typeof window !== 'undefined' && window.innerWidth < 900);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mainRef = useRef<HTMLElement | null>(null);
+
+  // Reiniciar scroll del contenedor principal suavemente al cambiar de vista
+  useEffect(() => {
+    if (mainRef.current) {
+      mainRef.current.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [location.pathname]);
+
+  const deepViews = new Set([
+    'ruta_detalle',
+    'nueva_ruta_wizard',
+    'leccion_duolingo',
+    'leccion_contenido',
+    'examen',
+    'minijuego',
+  ]);
+  const viewAnimClass = deepViews.has(active) ? 'slide-in-right' : 'view-enter';
 
   useEffect(() => {
     const onResize = () => {
@@ -312,6 +330,7 @@ export default function Dashboard() {
         />
       ) : mobileMenuOpen ? (
         <div
+          className="modal-backdrop-in"
           onClick={() => setMobileMenuOpen(false)}
           style={{
             position: "fixed",
@@ -321,7 +340,7 @@ export default function Dashboard() {
             display: "flex",
           }}
         >
-          <div onClick={(e) => e.stopPropagation()} style={{ height: "100%" }}>
+          <div className="drawer-in-left" onClick={(e) => e.stopPropagation()} style={{ height: "100%" }}>
             <Sidebar
               active={active}
               setActive={(id) => {
@@ -431,7 +450,8 @@ export default function Dashboard() {
         </header>
 
         {/* Scrollable View Area */}
-        <main style={{ flex: 1, padding: isMobile ? "18px 16px" : "32px 40px", overflowY: "auto", background: "#F8FAFC" }}>
+        <main ref={mainRef} style={{ flex: 1, padding: isMobile ? "18px 16px" : "32px 40px", overflowY: "auto", background: "#F8FAFC" }}>
+          <div key={location.pathname} className={viewAnimClass} style={{ minHeight: "100%" }}>
           {active === "ayuda" ? (
             <AyudaView />
           ) : active === "config" ? (
@@ -521,6 +541,7 @@ export default function Dashboard() {
               </div>
             </div>
           )}
+          </div>
         </main>
       </div>
     </div>

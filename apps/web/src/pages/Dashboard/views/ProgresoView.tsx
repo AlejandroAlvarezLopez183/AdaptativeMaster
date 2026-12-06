@@ -29,8 +29,15 @@ export function ProgresoView() {
 
   if (loading) {
     return (
-      <div style={{ color: "#64748B", textAlign: "center", padding: "60px 0", fontSize: 14 }}>
-        Cargando tu progreso...
+      <div style={{ maxWidth: '960px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div className="skeleton-box" style={{ height: 34, width: 220 }} />
+        <div className="skeleton-box" style={{ height: 110, width: '100%' }} />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
+          <div className="skeleton-box" style={{ height: 108 }} />
+          <div className="skeleton-box" style={{ height: 108 }} />
+          <div className="skeleton-box" style={{ height: 108 }} />
+        </div>
+        <div className="skeleton-box" style={{ height: 190, width: '100%' }} />
       </div>
     );
   }

@@ -86,8 +86,12 @@ export function RutaDetalleView({ setActive, rutaId, onSelectLeccion }: RutaDeta
 
   if (loading) {
     return (
-      <div style={{ color: "#64748B", textAlign: "center", padding: "60px 0", fontSize: 14 }}>
-        Cargando detalle de la ruta...
+      <div style={{ maxWidth: '800px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="skeleton-box" style={{ height: 22, width: 150 }} />
+        <div className="skeleton-box" style={{ height: 150, width: '100%' }} />
+        <div className="skeleton-box" style={{ height: 74, width: '100%' }} />
+        <div className="skeleton-box" style={{ height: 74, width: '100%' }} />
+        <div className="skeleton-box" style={{ height: 74, width: '100%' }} />
       </div>
     );
   }

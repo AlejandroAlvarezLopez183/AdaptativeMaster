@@ -849,6 +849,7 @@ export function SocialLobby({
       {/* Modal: Crear nueva sala */}
       {showCrearModal && (
         <div
+          className="modal-backdrop-in"
           onClick={() => !creandoSala && setShowCrearModal(false)}
           style={{
             position: "fixed",
@@ -863,6 +864,7 @@ export function SocialLobby({
           }}
         >
           <div
+            className="modal-card-in"
             onClick={(e) => e.stopPropagation()}
             style={{
               background: "#FFFFFF",
@@ -954,6 +956,7 @@ export function SocialLobby({
       {/* Modal de confirmación antes de finalizar sala desde el lobby */}
       {confirmFinalizarId && (
         <div
+          className="modal-backdrop-in"
           onClick={() => setConfirmFinalizarId(null)}
           style={{
             position: "fixed",
@@ -968,6 +971,7 @@ export function SocialLobby({
           }}
         >
           <div
+            className="modal-card-in"
             onClick={(e) => e.stopPropagation()}
             style={{
               background: "#FFFFFF",

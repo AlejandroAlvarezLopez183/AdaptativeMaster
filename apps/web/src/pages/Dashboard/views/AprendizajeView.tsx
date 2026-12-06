@@ -146,15 +146,17 @@ export function AprendizajeView({ setActive, onSelectRuta }: AprendizajeViewProp
       </div>
 
       {loading ? (
-        <div style={{ padding: '60px 0', textAlign: 'center', color: '#64748B', fontSize: 14 }}>
-          Cargando tus rutas...
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 20 }}>
+          <div className="skeleton-box" style={{ height: 210 }} />
+          <div className="skeleton-box" style={{ height: 210 }} />
+          <div className="skeleton-box" style={{ height: 210 }} />
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 20 }}>
+        <div key={tab} className="tab-fade-in" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 20 }}>
           
           {/* Tarjetas de cursos */}
-          {rutasA_Mostrar.map(curso => (
-            <div key={curso.id} style={{ 
+          {rutasA_Mostrar.map((curso, idx) => (
+            <div key={curso.id} className="view-enter" style={{ 
               background: '#FFFFFF', 
               border: '1px solid #E2E8F0', 
               borderRadius: 12, 
@@ -163,6 +165,7 @@ export function AprendizajeView({ setActive, onSelectRuta }: AprendizajeViewProp
               flexDirection: 'column',
               boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
               transition: 'all 0.2s ease',
+              animationDelay: `${Math.min(idx * 30, 150)}ms`,
             }}
             onMouseEnter={e => {
               e.currentTarget.style.borderColor = '#CBD5E1';
