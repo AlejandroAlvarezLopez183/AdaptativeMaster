@@ -12,7 +12,14 @@ function hasValidDatos(tipo: TipoMinijuego, data: any): boolean {
   if (tipo === "EMPAREJAR") return Array.isArray(data.pares) && data.pares.length >= 2;
   if (tipo === "VERDADERO_FALSO") return Array.isArray(data.preguntas) && data.preguntas.length >= 2;
   if (tipo === "RELLENAR") return Array.isArray(data.ejercicios) && data.ejercicios.length >= 2;
-  if (tipo === "ORDENAR") return Array.isArray(data.fragmentos) && data.fragmentos.length >= 3;
+  if (tipo === "ORDENAR") {
+    return (
+      Array.isArray(data.fragmentos) &&
+      data.fragmentos.length >= 3 &&
+      Array.isArray(data.orden_correcto) &&
+      data.orden_correcto.length === data.fragmentos.length
+    );
+  }
   return false;
 }
 
@@ -79,6 +86,9 @@ export function MinijuegoView({ leccionId, onBack, onComplete, tipoMinijuego, da
   const [gameStarted, setGameStarted] = useState(false);
   const [finalScore, setFinalScore] = useState<number | null>(null);
   const [victory, setVictory] = useState(false);
+  const [savingProgress, setSavingProgress] = useState(false);
+  const [savedXp, setSavedXp] = useState<number | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const cargarMinijuegoIA = async () => {
     if (!leccionId) {
@@ -97,7 +107,12 @@ export function MinijuegoView({ leccionId, onBack, onComplete, tipoMinijuego, da
     try {
       const res = await iaClient.generarMinijuegoLeccion(leccionId, token);
       const tipoRes = (res.tipo_minijuego as TipoMinijuego) || initialTipo;
-      setTipo(TIPO_META[tipoRes] ? tipoRes : initialTipo);
+      const tipoFinal = TIPO_META[tipoRes] ? tipoRes : initialTipo;
+      if (!hasValidDatos(tipoFinal, res.datos_minijuego)) {
+        setErrorDatos("Los ejercicios generados no tienen un formato válido. Intenta generar nuevamente.");
+        return;
+      }
+      setTipo(tipoFinal);
       setDatos(res.datos_minijuego);
       if (res.titulo) setTituloActivo(res.titulo);
     } catch (err: any) {
@@ -118,9 +133,37 @@ export function MinijuegoView({ leccionId, onBack, onComplete, tipoMinijuego, da
 
   const meta = TIPO_META[tipo] || TIPO_META.EMPAREJAR;
 
+  const guardarProgresoVictoria = async (score: number) => {
+    if (!leccionId) return;
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    const xpReal = Math.max(25, Math.min(300, score));
+    const puntajeReal = Math.max(60, Math.min(100, Math.round((score / 300) * 100)));
+    setSavingProgress(true);
+    setSaveError(null);
+    try {
+      const resp: any = await progresoClient.completarLeccion(leccionId, token, {
+        puntaje: puntajeReal,
+        xp: xpReal,
+      });
+      setSavedXp(typeof resp?.xp_ganado === "number" ? resp.xp_ganado : xpReal);
+    } catch (e: any) {
+      console.error(e);
+      setSaveError(e?.message || "No se pudo guardar el progreso en el servidor.");
+    } finally {
+      setSavingProgress(false);
+    }
+  };
+
   const handleComplete = (score: number) => {
+    const won = score > 0;
     setFinalScore(score);
-    setVictory(score > 0);
+    setVictory(won);
+    setSavedXp(null);
+    setSaveError(null);
+    if (won) {
+      guardarProgresoVictoria(score);
+    }
   };
 
   if (loadingDatos) {
@@ -217,11 +260,23 @@ export function MinijuegoView({ leccionId, onBack, onComplete, tipoMinijuego, da
           }}>
             {victory ? "¡Práctica superada!" : "¡Sigue practicando!"}
           </h1>
-          <p style={{ color: "#64748B", fontSize: 15, margin: "0 0 28px" }}>
-            Puntuación obtenida: <strong style={{ color: "#0F172A" }}>{finalScore} XP</strong>
+          <p style={{ color: "#64748B", fontSize: 15, margin: "0 0 10px" }}>
+            Puntuación obtenida: <strong style={{ color: "#0F172A" }}>{finalScore} pts</strong>
           </p>
+          {victory && (
+            <p style={{ color: saveError ? "#DC2626" : "#059669", fontSize: 13.5, fontWeight: 600, margin: "0 0 24px" }}>
+              {savingProgress
+                ? "Guardando tu progreso..."
+                : saveError
+                ? saveError
+                : savedXp !== null
+                ? `+${savedXp} XP registrados en tu progreso`
+                : "Progreso registrado"}
+            </p>
+          )}
+          {!victory && <div style={{ marginBottom: 20 }} />}
 
-          <div style={{ display: "flex", gap: 12, justifyContent: "center" }}>
+          <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
             {!victory && (
               <>
                 <button onClick={() => { setFinalScore(null); setVictory(false); }}
@@ -242,31 +297,29 @@ export function MinijuegoView({ leccionId, onBack, onComplete, tipoMinijuego, da
                 </button>
               </>
             )}
-            {victory && (
-              <button onClick={async () => {
-                if (leccionId) {
-                  const token = localStorage.getItem('token');
-                  if (token) {
-                    const xpReal = Math.max(25, Math.min(300, finalScore));
-                    const puntajeReal = Math.max(60, Math.min(100, Math.round((finalScore / 300) * 100)));
-                    try {
-                      await progresoClient.completarLeccion(leccionId, token, {
-                        puntaje: puntajeReal,
-                        xp: xpReal,
-                      });
-                    } catch (e) {
-                      console.error(e);
-                    }
-                  }
-                }
-                onComplete();
-              }}
+            {victory && saveError && (
+              <button
+                onClick={() => guardarProgresoVictoria(finalScore)}
+                disabled={savingProgress}
                 style={{
-                  background: "#0F172A", color: "#FFFFFF", border: "none", borderRadius: 8,
-                  padding: "10px 24px", fontSize: 14, fontWeight: 600, cursor: "pointer",
+                  background: "#2563EB", color: "#FFFFFF", border: "none", borderRadius: 8,
+                  padding: "10px 20px", fontSize: 14, fontWeight: 600,
+                  cursor: savingProgress ? "wait" : "pointer",
+                }}>
+                Reintentar guardado
+              </button>
+            )}
+            {victory && (
+              <button
+                onClick={onComplete}
+                disabled={savingProgress}
+                style={{
+                  background: savingProgress ? "#94A3B8" : "#0F172A", color: "#FFFFFF", border: "none", borderRadius: 8,
+                  padding: "10px 24px", fontSize: 14, fontWeight: 600,
+                  cursor: savingProgress ? "wait" : "pointer",
                   transition: "all 0.15s ease"
                 }}>
-                Continuar la ruta →
+                {savingProgress ? "Guardando..." : "Continuar la ruta →"}
               </button>
             )}
           </div>

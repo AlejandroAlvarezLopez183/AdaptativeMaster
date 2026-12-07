@@ -37,10 +37,12 @@ export function VerdaderoFalsoGame({ datos, onComplete }: VerdaderoFalsoGameProp
     const esCorrecto = respuestaUsuario !== null && respuestaUsuario === preguntaActual.es_verdad;
     setResultado(esCorrecto ? "correcto" : "error");
 
+    let updatedScore = score;
     if (esCorrecto) {
       const nuevoStreak = streak + 1;
       setStreak(nuevoStreak);
-      setScore(s => s + 50 + nuevoStreak * 10);
+      updatedScore = score + 50 + nuevoStreak * 10;
+      setScore(updatedScore);
     } else {
       setStreak(0);
     }
@@ -52,7 +54,7 @@ export function VerdaderoFalsoGame({ datos, onComplete }: VerdaderoFalsoGameProp
         setResultado(null);
       } else {
         setFinished(true);
-        onComplete(score + (esCorrecto ? 50 : 0));
+        onComplete(updatedScore);
       }
     }, 1800);
   };
@@ -72,7 +74,7 @@ export function VerdaderoFalsoGame({ datos, onComplete }: VerdaderoFalsoGameProp
         {streak > 1 && (
           <div style={{ color: "#2563EB", fontWeight: 700, fontSize: 13 }}>Racha x{streak}</div>
         )}
-        <div style={{ color: "#0F172A", fontWeight: 700, fontSize: 13 }}>{score} XP</div>
+        <div style={{ color: "#0F172A", fontWeight: 700, fontSize: 13 }}>{score} pts</div>
       </div>
 
       {/* Timer bar */}

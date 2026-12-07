@@ -20,6 +20,10 @@ export function RellenarGame({ datos, onComplete }: RellenarGameProps) {
 
   const ejercicio = ejercicios[index];
 
+  if (!ejercicio || !ejercicio.frase || !Array.isArray(ejercicio.opciones)) {
+    return null;
+  }
+
   const handleSeleccionar = (opcion: string) => {
     if (confirmado) return;
     setSeleccion(opcion);
@@ -50,7 +54,7 @@ export function RellenarGame({ datos, onComplete }: RellenarGameProps) {
       {/* Progress */}
       <div style={{ display: "flex", justifyContent: "space-between", width: "100%", color: "#64748B", fontSize: 13.5, fontWeight: 600 }}>
         <span>Pregunta {index + 1} de {ejercicios.length}</span>
-        <span style={{ color: "#2563EB" }}>{score} XP</span>
+        <span style={{ color: "#2563EB" }}>{score} pts</span>
       </div>
 
       {/* Frase con hueco */}
@@ -68,7 +72,7 @@ export function RellenarGame({ datos, onComplete }: RellenarGameProps) {
           }}>
             {seleccion || "___"}
           </span>
-          {partes[1]}
+          {partes.slice(1).join("___")}
         </p>
         {confirmado && (
           <p style={{ color: seleccion === ejercicio.respuesta ? "#059669" : "#DC2626", marginTop: 14, marginBottom: 0, fontSize: 13.5, fontWeight: 600 }}>
@@ -78,8 +82,8 @@ export function RellenarGame({ datos, onComplete }: RellenarGameProps) {
       </div>
 
       {/* Opciones */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, width: "100%" }}>
-        {ejercicio.opciones.map(op => {
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12, width: "100%" }}>
+        {ejercicio.opciones.map((op, opIdx) => {
           let bg = "#FFFFFF";
           let border = "#CBD5E1";
           let color = "#0F172A";
@@ -91,7 +95,7 @@ export function RellenarGame({ datos, onComplete }: RellenarGameProps) {
             bg = "#EFF6FF"; border = "#2563EB"; color = "#1D4ED8";
           }
           return (
-            <button key={op} onClick={() => handleSeleccionar(op)} disabled={confirmado}
+            <button key={`${op}-${opIdx}`} onClick={() => handleSeleccionar(op)} disabled={confirmado}
               style={{
                 background: bg, border: `1.5px solid ${border}`, borderRadius: 10, padding: "14px 16px",
                 color, fontSize: 15, fontWeight: 600, cursor: confirmado ? "default" : "pointer",

@@ -6,15 +6,37 @@ interface OrdenarGameProps {
 }
 
 export function OrdenarGame({ datos, onComplete }: OrdenarGameProps) {
-  const { fragmentos, orden_correcto } = datos;
+  const fragmentos = Array.isArray(datos?.fragmentos) ? datos.fragmentos : [];
+  const orden_correcto =
+    Array.isArray(datos?.orden_correcto) && datos.orden_correcto.length === fragmentos.length
+      ? datos.orden_correcto
+      : fragmentos.map((_, i) => i);
 
-  // Estado: lista de ítems en el orden actual (guardamos índices originales)
-  const [items, setItems] = useState<number[]>(() =>
-    [...Array(fragmentos.length).keys()].sort(() => Math.random() - 0.5)
-  );
+  // Estado: lista de ítems en el orden actual (Fisher-Yates evitando iniciar ya resuelto)
+  const [items, setItems] = useState<number[]>(() => {
+    const arr = [...Array(fragmentos.length).keys()];
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    if (arr.length > 1 && arr.every((val, pos) => orden_correcto[pos] === val)) {
+      [arr[0], arr[1]] = [arr[1], arr[0]];
+    }
+    return arr;
+  });
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [verificado, setVerificado] = useState(false);
   const [esCorrecto, setEsCorrecto] = useState(false);
+
+  if (fragmentos.length === 0) return null;
+
+  const moveItem = (from: number, to: number) => {
+    if (verificado || to < 0 || to >= items.length) return;
+    const next = [...items];
+    const [removed] = next.splice(from, 1);
+    next.splice(to, 0, removed);
+    setItems(next);
+  };
 
   const handleDragStart = (i: number) => setDragIndex(i);
   const handleDragOver = (e: React.DragEvent, i: number) => {
@@ -41,7 +63,7 @@ export function OrdenarGame({ datos, onComplete }: OrdenarGameProps) {
     <div style={{ display: "flex", flexDirection: "column", gap: 20, width: "100%", maxWidth: 680, margin: "0 auto" }}>
       <div style={{ textAlign: "center" }}>
         <p style={{ color: "#64748B", fontSize: 14, margin: 0 }}>
-          Arrastra los fragmentos para ordenarlos en la secuencia correcta
+          Arrastra los fragmentos o usa las flechas ↑ / ↓ para ordenarlos en la secuencia correcta
         </p>
       </div>
 
@@ -83,7 +105,55 @@ export function OrdenarGame({ datos, onComplete }: OrdenarGameProps) {
               }}>
                 {fragmentos[itemIdx]}
               </code>
-              {!verificado && <span style={{ color: "#94A3B8", fontSize: 18 }}>⠿</span>}
+              {!verificado && (
+                <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    aria-label="Subir elemento"
+                    disabled={pos === 0}
+                    onClick={() => moveItem(pos, pos - 1)}
+                    style={{
+                      background: "#FFFFFF",
+                      border: "1px solid #CBD5E1",
+                      color: pos === 0 ? "#CBD5E1" : "#334155",
+                      borderRadius: 6,
+                      width: 28,
+                      height: 28,
+                      fontSize: 13,
+                      fontWeight: 700,
+                      cursor: pos === 0 ? "not-allowed" : "pointer",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Bajar elemento"
+                    disabled={pos === items.length - 1}
+                    onClick={() => moveItem(pos, pos + 1)}
+                    style={{
+                      background: "#FFFFFF",
+                      border: "1px solid #CBD5E1",
+                      color: pos === items.length - 1 ? "#CBD5E1" : "#334155",
+                      borderRadius: 6,
+                      width: 28,
+                      height: 28,
+                      fontSize: 13,
+                      fontWeight: 700,
+                      cursor: pos === items.length - 1 ? "not-allowed" : "pointer",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    ↓
+                  </button>
+                  <span style={{ color: "#94A3B8", fontSize: 18, marginLeft: 4 }}>⠿</span>
+                </div>
+              )}
               {isCorrect && <span style={{ color: "#059669", fontWeight: 700 }}>✓</span>}
               {isWrong && <span style={{ color: "#DC2626", fontWeight: 700 }}>✕</span>}
             </div>

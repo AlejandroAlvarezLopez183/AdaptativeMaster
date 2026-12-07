@@ -28,11 +28,20 @@ export function EmparejadorGame({ datos, onComplete }: EmparejadorGameProps) {
     const defs: Card[] = pares.map((p, i) => ({
       id: `d${i}`, text: p.definicion, type: 'definition', pairId: `p${i}`, isMatched: false
     }));
+    // Fisher-Yates shuffle sobre definiciones (evitando que queden en el mismo orden exacto)
+    for (let i = defs.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [defs[i], defs[j]] = [defs[j], defs[i]];
+    }
+    if (defs.length > 1 && defs.every((d, idx) => d.pairId === `p${idx}`)) {
+      [defs[0], defs[1]] = [defs[1], defs[0]];
+    }
     return [...terms, ...defs];
   });
 
   const [selectedTerm, setSelectedTerm] = useState<Card | null>(null);
   const [selectedDef, setSelectedDef] = useState<Card | null>(null);
+  const [checkingError, setCheckingError] = useState(false);
   const [combo, setCombo] = useState(0);
   const [score, setScore] = useState(0);
   const [timeLeft, setTimeLeft] = useState(60);
@@ -62,7 +71,13 @@ export function EmparejadorGame({ datos, onComplete }: EmparejadorGameProps) {
       setSelectedDef(null);
     } else {
       setCombo(0);
-      setTimeout(() => { setSelectedTerm(null); setSelectedDef(null); }, 600);
+      setCheckingError(true);
+      const t = setTimeout(() => {
+        setSelectedTerm(null);
+        setSelectedDef(null);
+        setCheckingError(false);
+      }, 600);
+      return () => clearTimeout(t);
     }
   }, [selectedTerm, selectedDef]);
 
@@ -75,7 +90,7 @@ export function EmparejadorGame({ datos, onComplete }: EmparejadorGameProps) {
   }, [cards]);
 
   const handleClick = (card: Card) => {
-    if (card.isMatched || finished) return;
+    if (card.isMatched || finished || checkingError) return;
     if (card.type === 'term') setSelectedTerm(card.id === selectedTerm?.id ? null : card);
     else setSelectedDef(card.id === selectedDef?.id ? null : card);
   };
@@ -91,7 +106,7 @@ export function EmparejadorGame({ datos, onComplete }: EmparejadorGameProps) {
           <span style={{ fontSize: 13, color: "#64748B", fontWeight: 600 }}>Racha:</span>
           <span style={{ color: combo > 1 ? "#2563EB" : "#64748B", fontWeight: 700, fontSize: 14 }}>x{combo}</span>
         </div>
-        <div style={{ color: "#0F172A", fontWeight: 700, fontSize: 14 }}>{score} XP</div>
+        <div style={{ color: "#0F172A", fontWeight: 700, fontSize: 14 }}>{score} pts</div>
         <div style={{
           background: timeLeft <= 10 ? "#FEF2F2" : "#F8FAFC",
           border: `1px solid ${timeLeft <= 10 ? "#FECACA" : "#E2E8F0"}`,

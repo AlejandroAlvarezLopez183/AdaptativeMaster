@@ -15,14 +15,14 @@ Lista organizada por bloques para resolver **todos** los defectos detectados en 
 
 ---
 
-## Bloque 2: Minijuegos y Evaluaciones (`P1` / `P2`) `[ ]`
-- [ ] **`DM-04` (`EmparejadorGame.tsx`):** Barajar definiciones con Fisher-Yates al iniciar y bloquear clics durante el feedback de error de `600ms` (con cleanup del timeout).
-- [ ] **`DM-05` (`MinijuegoView.tsx`):** Guardar progreso (`/completar`) automáticamente al ganar el minijuego, añadir estado `saving`/`disabled` contra doble clic y mostrar error real si falla.
-- [ ] **`DM-06` (`MinijuegoView.tsx`, `RellenarGame.tsx`, `OrdenarGame.tsx`):** Validar `datos_minijuego` con `hasValidDatos` (incluyendo `Array.isArray(data.orden_correcto)`) y agregar guardas defensivas para evitar crashes `TypeError`.
-- [ ] **`DM-07` (`VerdaderoFalsoGame.tsx`):** Conservar el bono de racha (`streak * 10`) en la última pregunta al llamar a `onComplete`.
-- [ ] **`DM-08` (`OrdenarGame.tsx`):** Agregar botones accesibles `↑` / `↓` en cada tarjeta para soporte móvil/táctil y asegurar que el shuffle nunca inicie ya resuelto.
-- [ ] **`DM-09` (`ExamenView.tsx`):** Mostrar alerta real con botón de reintento si falla `completarLeccion` (eliminar falso positivo en verde).
-- [ ] **`DM-18` (`MinijuegoView.tsx`, `ExamenView.tsx`):** Alinear el XP mostrado en pantalla con el XP realmente enviado/otorgado por el backend.
+## Bloque 2: Minijuegos y Evaluaciones (`P1` / `P2`) `[x]`
+- [x] **`DM-04` (`EmparejadorGame.tsx`):** Barajar definiciones con Fisher-Yates al iniciar y bloquear clics durante el feedback de error de `600ms` (con cleanup del timeout).
+- [x] **`DM-05` (`MinijuegoView.tsx`):** Guardar progreso (`/completar`) automáticamente al ganar el minijuego, añadir estado `saving`/`disabled` contra doble clic y mostrar error real si falla.
+- [x] **`DM-06` (`MinijuegoView.tsx`, `RellenarGame.tsx`, `OrdenarGame.tsx`):** Validar `datos_minijuego` con `hasValidDatos` (incluyendo `Array.isArray(data.orden_correcto)`) y agregar guardas defensivas para evitar crashes `TypeError`.
+- [x] **`DM-07` (`VerdaderoFalsoGame.tsx`):** Conservar el bono de racha (`streak * 10`) en la última pregunta al llamar a `onComplete`.
+- [x] **`DM-08` (`OrdenarGame.tsx`):** Agregar botones accesibles `↑` / `↓` en cada tarjeta para soporte móvil/táctil y asegurar que el shuffle nunca inicie ya resuelto.
+- [x] **`DM-09` (`ExamenView.tsx`):** Mostrar alerta real con botón de reintento si falla `completarLeccion` (eliminar falso positivo en verde).
+- [x] **`DM-18` (`MinijuegoView.tsx`, `ExamenView.tsx`):** Alinear el XP mostrado en pantalla con el XP realmente enviado/otorgado por el backend.
 
 ---
 

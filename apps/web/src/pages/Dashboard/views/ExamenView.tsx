@@ -25,6 +25,7 @@ export function ExamenView({ leccionId, onBack, onComplete }: ExamenViewProps) {
   const [finished, setFinished] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedXp, setSavedXp] = useState<number | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const fetchExamen = async () => {
     if (!leccionId) {
@@ -67,6 +68,30 @@ export function ExamenView({ leccionId, onBack, onComplete }: ExamenViewProps) {
     }
   };
 
+  const guardarResultadoExamen = async (porcentaje: number) => {
+    if (!leccionId) return;
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    const xpCalculado = Math.max(
+      40,
+      Math.round(porcentaje * (tipo === "boss" ? 1.5 : 0.8))
+    );
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const resp: any = await progresoClient.completarLeccion(leccionId, token, {
+        puntaje: porcentaje,
+        xp: xpCalculado,
+      });
+      setSavedXp(typeof resp?.xp_ganado === "number" ? resp.xp_ganado : xpCalculado);
+    } catch (err: any) {
+      console.error("Error guardando resultado del examen", err);
+      setSaveError(err?.message || "No se pudo guardar el resultado en el servidor.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleNext = async () => {
     if (currentQuestion < questions.length - 1) {
       setCurrentQuestion((c) => c + 1);
@@ -81,25 +106,7 @@ export function ExamenView({ leccionId, onBack, onComplete }: ExamenViewProps) {
     const aprobado = porcentaje >= 60;
 
     if (aprobado && leccionId) {
-      const token = localStorage.getItem("token");
-      if (token) {
-        const xpCalculado = Math.max(
-          40,
-          Math.round(porcentaje * (tipo === "boss" ? 1.5 : 0.8))
-        );
-        setSaving(true);
-        try {
-          await progresoClient.completarLeccion(leccionId, token, {
-            puntaje: porcentaje,
-            xp: xpCalculado,
-          });
-          setSavedXp(xpCalculado);
-        } catch (err) {
-          console.error("Error guardando resultado del examen", err);
-        } finally {
-          setSaving(false);
-        }
-      }
+      await guardarResultadoExamen(porcentaje);
     }
   };
 
@@ -110,6 +117,7 @@ export function ExamenView({ leccionId, onBack, onComplete }: ExamenViewProps) {
     setScore(0);
     setFinished(false);
     setSavedXp(null);
+    setSaveError(null);
   };
 
   if (loading) {
@@ -266,10 +274,12 @@ export function ExamenView({ leccionId, onBack, onComplete }: ExamenViewProps) {
             Obtuviste <strong style={{ color: "#0F172A" }}>{score} de {questions.length}</strong> aciertos ({porcentaje}%).
           </p>
           {aprobado ? (
-            <p style={{ fontSize: 13.5, color: "#059669", fontWeight: 600, margin: "0 0 28px" }}>
+            <p style={{ fontSize: 13.5, color: saveError ? "#DC2626" : "#059669", fontWeight: 600, margin: "0 0 28px" }}>
               {saving
                 ? "Guardando tu progreso..."
-                : savedXp
+                : saveError
+                ? saveError
+                : savedXp !== null
                 ? `+${savedXp} XP registrados en tu progreso`
                 : "Progreso actualizado en tu ruta"}
             </p>
@@ -279,7 +289,25 @@ export function ExamenView({ leccionId, onBack, onComplete }: ExamenViewProps) {
             </p>
           )}
 
-          <div style={{ display: "flex", gap: 12, justifyContent: "center" }}>
+          <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+            {aprobado && saveError && (
+              <button
+                onClick={() => guardarResultadoExamen(porcentaje)}
+                disabled={saving}
+                style={{
+                  background: "#2563EB",
+                  color: "#FFFFFF",
+                  border: "none",
+                  padding: "11px 20px",
+                  borderRadius: 8,
+                  fontSize: 14,
+                  fontWeight: 600,
+                  cursor: saving ? "wait" : "pointer",
+                }}
+              >
+                Reintentar guardado
+              </button>
+            )}
             {!aprobado && (
               <button
                 onClick={handleRetry}
