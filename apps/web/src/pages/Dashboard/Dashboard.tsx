@@ -432,24 +432,6 @@ export default function Dashboard() {
               })}
             </nav>
           </div>
-
-          <div style={{ display: "flex", alignItems: "center", gap: 16, flexShrink: 0 }}>
-            <span style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              fontSize: 12,
-              fontWeight: 500,
-              color: "#047857",
-              background: "#ECFDF5",
-              border: "1px solid #A7F3D0",
-              padding: "4px 10px",
-              borderRadius: 16
-            }}>
-              <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#10B981" }} />
-              Sesión activa
-            </span>
-          </div>
         </header>
 
         {/* Scrollable View Area */}

@@ -151,6 +151,8 @@ export interface Habilidad {
 export interface DiaTracker {
   dia: string;
   completado: boolean;
+  es_hoy?: boolean;
+  fecha?: string | null;
 }
 
 export interface RachasResponse {

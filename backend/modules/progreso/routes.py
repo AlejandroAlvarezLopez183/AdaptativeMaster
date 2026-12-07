@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
 
@@ -10,11 +10,12 @@ router = APIRouter(prefix="/progreso", tags=["Gamificación y Progreso"])
 
 @router.get("/dashboard", response_model=schemas.DashboardProgresoResponse)
 async def ver_dashboard(
+    tz_offset: int = Query(default=0, ge=-840, le=840),
     db: AsyncSession = Depends(get_db),
     current_user: Usuario = Depends(get_current_user)
 ):
     """Obtiene el resumen de XP, Rachas y Logros del usuario logueado"""
-    return await services.obtener_dashboard(db, current_user.id)
+    return await services.obtener_dashboard(db, current_user.id, tz_offset=tz_offset)
 
 @router.post("/leccion/{leccion_id}/completar")
 async def completar_leccion(
@@ -26,9 +27,10 @@ async def completar_leccion(
     """Marca una lección como completada y otorga recompensas (XP y Rachas)"""
     puntaje = payload.puntaje if payload is not None else 100
     xp = payload.xp if (payload is not None and payload.xp is not None) else 50
+    tz_offset = payload.tz_offset if payload is not None else 0
     try:
         await services.marcar_leccion_completada(
-            db, current_user.id, leccion_id, puntaje=puntaje, xp=xp
+            db, current_user.id, leccion_id, puntaje=puntaje, xp=xp, tz_offset=tz_offset
         )
         return {"mensaje": "Lección completada. ¡Has ganado experiencia!", "xp_ganado": xp, "puntaje": puntaje}
     except ValueError as e:

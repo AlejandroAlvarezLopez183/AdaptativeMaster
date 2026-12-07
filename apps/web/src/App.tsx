@@ -464,23 +464,6 @@ function Hero() {
     }} className="hero-grid">
       {/* Left Column: Headlines & Call to Actions */}
       <div>
-        {/* Pill Badge */}
-        <div style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 8,
-          background: "#EFF6FF",
-          border: "1px solid #DBEAFE",
-          borderRadius: 20,
-          padding: "6px 14px",
-          marginBottom: 24,
-        }}>
-          <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#2563EB" }} />
-          <span style={{ fontSize: 12.5, fontWeight: 600, color: "#1D4ED8" }}>
-            Plataforma de Aprendizaje Adaptativo con IA
-          </span>
-        </div>
-
         {/* Main Title */}
         <h1 style={{
           fontSize: "clamp(36px, 4.5vw, 54px)",

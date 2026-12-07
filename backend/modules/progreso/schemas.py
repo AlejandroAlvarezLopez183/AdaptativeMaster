@@ -6,6 +6,7 @@ from uuid import UUID
 class CompletarLeccionRequest(BaseModel):
     puntaje: int = Field(default=100, ge=0, le=100)
     xp: int | None = Field(default=None, ge=10, le=500)
+    tz_offset: int = Field(default=0, ge=-840, le=840)
 
 class XPHistorialResponse(BaseModel):
     id: UUID
@@ -41,6 +42,8 @@ class Habilidad(BaseModel):
 class DiaTracker(BaseModel):
     dia: str
     completado: bool
+    es_hoy: bool = False
+    fecha: str | None = None
 
 class DashboardProgresoResponse(BaseModel):
     xp_total: int
