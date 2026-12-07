@@ -61,7 +61,7 @@ export function ConfigPreferencias({ user, onBack, onUpdateUser }: ConfigPrefere
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <label style={{ color: '#0F172A', fontSize: '13px', fontWeight: 600 }}>Nivel de dificultad preferido</label>
-            <div style={{ display: 'flex', gap: '10px' }}>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
               {niveles.map(n => (
                 <button
                   key={n}

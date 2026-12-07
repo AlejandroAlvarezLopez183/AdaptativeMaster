@@ -274,7 +274,7 @@ export function Sidebar({ active, setActive, user, onLogout }: SidebarProps) {
               </span>
             </div>
             <span style={{ fontSize: 11, color: "#64748B", fontWeight: 500 }}>
-              EstudiLab AI
+              Aprendizaje adaptativo
             </span>
           </div>
         </div>
@@ -357,7 +357,7 @@ export function Sidebar({ active, setActive, user, onLogout }: SidebarProps) {
               {user?.nombre || "Usuario"}
             </p>
             <p style={{ fontSize: 11, color: "#64748B", margin: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {user?.email || "estudiante@estudilab.ai"}
+              {user?.email || "estudiante@adaptativemaster.com"}
             </p>
           </div>
         </div>

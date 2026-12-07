@@ -34,8 +34,8 @@ def _get_headers() -> dict[str, str]:
     return {
         "Authorization": f"Bearer {settings.ai_api_key}",
         "Content-Type": "application/json",
-        "HTTP-Referer": "https://estudilabai.com",
-        "X-Title": "EstudiLabAI",
+        "HTTP-Referer": "https://adaptativemaster.com",
+        "X-Title": "Adaptative Master",
     }
 
 

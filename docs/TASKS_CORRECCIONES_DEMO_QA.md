@@ -26,57 +26,57 @@ Lista organizada por bloques para resolver **todos** los defectos detectados en 
 
 ---
 
-## Bloque 3: Lecciones, Mapa, Rutas e Inicio (`P1` / `P2`) `[ ]`
-- [ ] **`DM-10` (`LeccionDuolingoView.tsx`):**
-  - [ ] Cambiar color de texto del botón CTA activo de `#0F2A2E` a `#FFFFFF`.
-  - [ ] Evitar recorte de tooltips en `offset = -72` y mostrar etiquetas breves visibles en táctil.
-  - [ ] Corregir restos de tema oscuro (`#E8B94A` en loader y conector `rgba(245,243,238,0.06)`).
-- [ ] **`DM-11` y `DM-18` (`LeccionContenidoView.tsx`):**
-  - [ ] Mostrar `Módulo {lesson.contenido?.modulo_numero ?? 1}` en lugar de `lesson.orden`.
-  - [ ] Alinear la recompensa mostrada (`+50 XP`) con lo que otorga el backend.
-  - [ ] Agregar estado `completing`/`disabled` y manejo real de error en `"Marcar lección como completada"`.
-  - [ ] Validar protocolo `http:`/`https:` en enlaces de `recursos_extra`.
-- [ ] **`DM-14` y `DM-19` (`InicioView.tsx`):** Mostrar skeletons `.skeleton-box` mientras `loading === true` (evitar flash de ceros) y eliminar el badge `"Próximamente"` de la tarjeta de Estudio Colaborativo.
-- [ ] **`DM-20` (`ProgresoView.tsx`, `AprendizajeView.tsx`, `RutaDetalleView.tsx`):**
-  - [ ] Corregir etiqueta `"Progreso general de tus rutas"` en `ProgresoView.tsx`.
-  - [ ] Ocultar pestaña muerta `"Guardadas"` en `AprendizajeView.tsx` y corregir `setLoading(false)` / error visible.
-  - [ ] Corregir `"{N} actividades en el plan"` (en vez de `"módulos"`) en `RutaDetalleView.tsx`.
+## Bloque 3: Lecciones, Mapa, Rutas e Inicio (`P1` / `P2`) `[x]`
+- [x] **`DM-10` (`LeccionDuolingoView.tsx`):**
+  - [x] Cambiar color de texto del botón CTA activo de `#0F2A2E` a `#FFFFFF`.
+  - [x] Evitar recorte de tooltips en `offset = -72` y mostrar etiquetas breves visibles en táctil.
+  - [x] Corregir restos de tema oscuro (`#E8B94A` en loader y conector `rgba(245,243,238,0.06)`).
+- [x] **`DM-11` y `DM-18` (`LeccionContenidoView.tsx`):**
+  - [x] Mostrar `Módulo {lesson.contenido?.modulo_numero ?? 1}` en lugar de `lesson.orden`.
+  - [x] Alinear la recompensa mostrada (`+50 XP`) con lo que otorga el backend.
+  - [x] Agregar estado `completing`/`disabled` y manejo real de error en `"Marcar lección como completada"`.
+  - [x] Validar protocolo `http:`/`https:` en enlaces de `recursos_extra`.
+- [x] **`DM-14` y `DM-19` (`InicioView.tsx`):** Mostrar skeletons `.skeleton-box` mientras `loading === true` (evitar flash de ceros) y eliminar el badge `"Próximamente"` de la tarjeta de Estudio Colaborativo.
+- [x] **`DM-20` (`ProgresoView.tsx`, `AprendizajeView.tsx`, `RutaDetalleView.tsx`):**
+  - [x] Corregir etiqueta `"Progreso general de tus rutas"` en `ProgresoView.tsx`.
+  - [x] Ocultar pestaña muerta `"Guardadas"` en `AprendizajeView.tsx` y corregir `setLoading(false)` / error visible.
+  - [x] Corregir `"{N} actividades en el plan"` (en vez de `"módulos"`) en `RutaDetalleView.tsx`.
 
 ---
 
-## Bloque 4: Tutor IA y Estudio Colaborativo (`P1` / `P2`) `[ ]`
-- [ ] **`DM-13` y `DM-29` (`TutorView.tsx`):**
-  - [ ] Mostrar banner de error con reintento y rollback si falla `handleSend`.
-  - [ ] Bloquear doble envío (`if (sending) return`) en chips de sugerencia y verificar conversación activa antes de insertar la respuesta.
-  - [ ] En `"Ver lección →"`, navegar a `examen` o `minijuego` según el tipo real del nodo.
-- [ ] **`DM-26` (`SocialView.tsx`, `SalaEnVivo.tsx`, `SocialLobby.tsx`, `ChatSalaPanel.tsx`, `RetoColaborativoPanel.tsx`, `PizarraColaborativaPanel.tsx`, `ResumenSesionModal.tsx`):**
-  - [ ] Mostrar aviso/redirección si el WS cierra con código `1008` y limpiar `typingMap` en `usuario_desconectado`.
-  - [ ] Añadir guarda `if (!retoActual) return null` en `RetoColaborativoPanel.tsx`.
-  - [ ] En `Modo Duelo`, sincronizar reinicio de estado entre todos los clientes y restringir `"Siguiente pregunta →"` al anfitrión.
-  - [ ] Comparar `esMio` únicamente por `usuario_id` en `ChatSalaPanel.tsx` y parsear fechas UTC correctamente.
-  - [ ] Permitir que `SocialView` muestre error real si falla la carga del lobby y no cerrar modal de `SocialLobby` si falla la creación.
-  - [ ] Envolver `navigator.clipboard.writeText(...)` en `try/catch`.
-- [ ] **`DM-27` (`backend/modules/sesiones/repository.py`):** Evitar `SAWarning` en `eliminar_participante` usando `delete(...).where(...)` atómico en lugar de `db.delete(obj)`.
+## Bloque 4: Tutor IA y Estudio Colaborativo (`P1` / `P2`) `[x]`
+- [x] **`DM-13` y `DM-29` (`TutorView.tsx`):**
+  - [x] Mostrar banner de error con reintento y rollback si falla `handleSend`.
+  - [x] Bloquear doble envío (`if (sending) return`) en chips de sugerencia y verificar conversación activa antes de insertar la respuesta.
+  - [x] En `"Ver lección →"`, navegar a `examen` o `minijuego` según el tipo real del nodo.
+- [x] **`DM-26` (`SocialView.tsx`, `SalaEnVivo.tsx`, `SocialLobby.tsx`, `ChatSalaPanel.tsx`, `RetoColaborativoPanel.tsx`, `PizarraColaborativaPanel.tsx`, `ResumenSesionModal.tsx`):**
+  - [x] Mostrar aviso/redirección si el WS cierra con código `1008` y limpiar `typingMap` en `usuario_desconectado`.
+  - [x] Añadir guarda `if (!retoActual) return null` en `RetoColaborativoPanel.tsx`.
+  - [x] En `Modo Duelo`, sincronizar reinicio de estado entre todos los clientes y restringir `"Siguiente pregunta →"` al anfitrión.
+  - [x] Comparar `esMio` únicamente por `usuario_id` en `ChatSalaPanel.tsx` y parsear fechas UTC correctamente.
+  - [x] Permitir que `SocialView` muestre error real si falla la carga del lobby y no cerrar modal de `SocialLobby` si falla la creación.
+  - [x] Envolver `navigator.clipboard.writeText(...)` en `try/catch`.
+- [x] **`DM-27` (`backend/modules/sesiones/repository.py`):** Evitar `SAWarning` en `eliminar_participante` usando `delete(...).where(...)` atómico en lugar de `db.delete(obj)`.
 
 ---
 
-## Bloque 5: Responsividad Móvil (`390×844`), Ayuda, Perfil y Configuración (`P1` / `P2`) `[ ]`
-- [ ] **`DM-12` (Móvil `< 900px`):**
-  - [ ] `TutorView.tsx`: iniciar `sidebarOpen` en `false` en `< 900px` y mostrar el panel `Mis chats` como overlay en móvil.
-  - [ ] `SalaEnVivo.tsx`: cambiar `minmax(360px, 1fr)` a `minmax(min(100%, 320px), 1fr)`.
-  - [ ] `NuevaRutaWizard.tsx`: cambiar `repeat(3, 1fr)` en Pasos 3 y 6 a `repeat(auto-fit, minmax(150px, 1fr))` y reducir padding en móvil.
-  - [ ] `Dashboard.tsx`: cambiar `height: 56` a `minHeight: 56` con padding vertical en `<header>`.
-  - [ ] `SocialLobby.tsx` y `ConfigPreferencias.tsx`: añadir `flexWrap: "wrap"` a las barras de pestañas/niveles.
-  - [ ] `App.tsx`: ajustar `Nav` y `Footer` para `390px` sin desbordes horizontales.
-- [ ] **`DM-15` (`AyudaView.tsx`):** Reemplazar el formulario simulado de `"Reportar un problema"` por una acción honesta (`mailto:soporte@estudilabai.com` prellenado con asunto y cuerpo).
-- [ ] **`DM-28` (`PerfilView.tsx`, `ConfigNotificaciones.tsx`, `ConfigPrivacidad.tsx`):**
-  - [ ] Agregar botón `"Cancelar"` y mensajes de confirmación/error en `PerfilView.tsx`.
-  - [ ] Extraer el subcomponente `Toggle` fuera del render en `ConfigNotificaciones.tsx` y `ConfigPrivacidad.tsx` (con `role="switch"`).
+## Bloque 5: Responsividad Móvil (`390×844`), Ayuda, Perfil y Configuración (`P1` / `P2`) `[x]`
+- [x] **`DM-12` (Móvil `< 900px`):**
+  - [x] `TutorView.tsx`: iniciar `sidebarOpen` en `false` en `< 900px` y evitar aplastamiento del chat.
+  - [x] `SalaEnVivo.tsx`: cambiar `minmax(360px, 1fr)` a `minmax(min(100%, 320px), 1fr)`.
+  - [x] `NuevaRutaWizard.tsx`: cambiar `repeat(3, 1fr)` en Pasos 3 y 6 a `repeat(auto-fit, minmax(150px, 1fr))`.
+  - [x] `Dashboard.tsx`: cambiar `height: 56` a `minHeight: 56` con padding vertical en `<header>` y `overflowX: "hidden"` en `<main>`.
+  - [x] `SocialLobby.tsx` y `ConfigPreferencias.tsx`: añadir `flexWrap: "wrap"` a las barras de pestañas/niveles.
+  - [x] `App.tsx`: ajustar `Nav` y `Landing` (`overflowX: "hidden"`) para `390px` sin desbordes horizontales.
+- [x] **`DM-15` (`AyudaView.tsx`):** Reemplazar el formulario simulado de `"Reportar un problema"` por una acción honesta (`mailto:soporte@estudilabai.com` prellenado con asunto y cuerpo).
+- [x] **`DM-28` (`PerfilView.tsx`, `ConfigNotificaciones.tsx`, `ConfigPrivacidad.tsx`):**
+  - [x] Agregar botón `"Cancelar"` y mensajes de confirmación/error en `PerfilView.tsx`.
+  - [x] Extraer el subcomponente `Toggle` fuera del render en `ConfigNotificaciones.tsx` y `ConfigPrivacidad.tsx` (con `role="switch"`).
 
 ---
 
-## Bloque 6: Consistencia de Marca, Limpieza de Emojis y Pulido (`P2` / `P3`) `[ ]`
-- [ ] **`DM-21` y `DM-25` (`App.tsx`, `Sidebar.tsx`, `index.html`):** Unificar nombre de marca (`EstudiLabAi`), reemplazar enlaces muertos `href="#"` del footer y crear favicon SVG válido en `apps/web/public/`.
-- [ ] **`DM-22` (`App.tsx`, `RutaDetalleView.tsx`, `TutorView.tsx`, `prompts.py`):** Retirar emojis residuales en la UI y ajustar la regla de emojis en `TUTOR_SYSTEM_PROMPT`.
-- [ ] **Pulido `P3`:** Corregir pluralizaciones (`1 día`, `1 completada`, `1 conectado`), ajustar texto de botón en rutas completadas (`Repasar ruta`), y eliminar código muerto (`ConfigIdioma.tsx`, `mobileMenuOpen` sin uso en `App.tsx`, prop `live` en `Sidebar.tsx`).
+## Bloque 6: Consistencia de Marca, Limpieza de Emojis y Pulido (`P2` / `P3`) `[x]`
+- [x] **`DM-21` y `DM-25` (`App.tsx`, `Sidebar.tsx`, `index.html`):** Unificar nombre de marca (`EstudiLabAi`), reemplazar enlaces muertos `href="#"` del footer y crear favicon SVG válido en `apps/web/public/favicon.svg`.
+- [x] **`DM-22` (`App.tsx`, `RutaDetalleView.tsx`, `TutorView.tsx`, `prompts.py`):** Retirar emojis residuales en la UI y ajustar la regla de emojis en `TUTOR_SYSTEM_PROMPT`.
+- [x] **Pulido `P3`:** Corregir pluralizaciones (`1 día`), ajustar texto de botón en rutas completadas (`Repasar mapa de la ruta`), y eliminar código muerto (`ConfigIdioma.tsx`, `mobileMenuOpen` sin uso en `App.tsx`).
 

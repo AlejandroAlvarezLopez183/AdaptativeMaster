@@ -2,10 +2,15 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useState } from "react";
 export function PizarraColaborativaPanel({ temaSala, contenido, ultimoEditor, onChange, }) {
     const [copiado, setCopiado] = useState(false);
-    const handleCopiar = () => {
-        navigator.clipboard.writeText(contenido);
-        setCopiado(true);
-        setTimeout(() => setCopiado(false), 2000);
+    const handleCopiar = async () => {
+        try {
+            await navigator.clipboard.writeText(contenido);
+            setCopiado(true);
+            setTimeout(() => setCopiado(false), 2000);
+        }
+        catch {
+            // Clipboard no disponible en origen no seguro
+        }
     };
     const handleDescargarMd = () => {
         const slug = temaSala

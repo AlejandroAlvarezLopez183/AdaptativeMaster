@@ -1,12 +1,10 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { useState } from "react";
 import { BrowserRouter, Routes, Route, Link, Navigate, useLocation } from "react-router-dom";
 import Login from "./pages/Auth/Login";
 import Register from "./pages/Auth/Register";
 import Dashboard from "./pages/Dashboard/Dashboard";
 // ── Navigation Bar ──────────────────────────────────────────────────────────
 function Nav() {
-    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     return (_jsx("nav", { style: {
             position: "fixed",
             top: 0,
@@ -20,11 +18,13 @@ function Nav() {
         }, children: _jsxs("div", { style: {
                 maxWidth: 1200,
                 margin: "0 auto",
-                padding: "0 24px",
-                height: 68,
+                padding: "0 16px",
+                minHeight: 68,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
+                gap: 10,
+                flexWrap: "wrap",
             }, children: [_jsxs(Link, { to: "/", style: { display: "flex", alignItems: "center", gap: 10, textDecoration: "none" }, children: [_jsx("div", { style: {
                                 width: 38,
                                 height: 38,
@@ -35,7 +35,7 @@ function Nav() {
                                 alignItems: "center",
                                 justifyContent: "center",
                                 boxShadow: "0 1px 2px rgba(37, 99, 235, 0.08)"
-                            }, children: _jsxs("svg", { width: "20", height: "20", viewBox: "0 0 24 24", fill: "none", stroke: "#2563EB", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [_jsx("path", { d: "M22 10v6M2 10l10-5 10 5-10 5z" }), _jsx("path", { d: "M6 12v5c3 3 9 3 12 0v-5" })] }) }), _jsxs("div", { style: { display: "flex", alignItems: "baseline", gap: 3 }, children: [_jsx("span", { style: { fontSize: 20, fontWeight: 800, color: "#0F172A", letterSpacing: "-0.02em" }, children: "Adaptative" }), _jsx("span", { style: { fontSize: 20, fontWeight: 700, color: "#2563EB", letterSpacing: "-0.02em" }, children: "Master" })] })] }), _jsx("div", { style: { display: "flex", alignItems: "center", gap: 32 }, className: "nav-desktop", children: [
+                            }, children: _jsxs("svg", { width: "20", height: "20", viewBox: "0 0 24 24", fill: "none", stroke: "#2563EB", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [_jsx("path", { d: "M22 10v6M2 10l10-5 10 5-10 5z" }), _jsx("path", { d: "M6 12v5c3 3 9 3 12 0v-5" })] }) }), _jsxs("div", { style: { display: "flex", alignItems: "baseline", gap: 2 }, children: [_jsx("span", { style: { fontSize: 20, fontWeight: 800, color: "#0F172A", letterSpacing: "-0.02em" }, children: "EstudiLab" }), _jsx("span", { style: { fontSize: 20, fontWeight: 700, color: "#2563EB", letterSpacing: "-0.02em" }, children: "Ai" })] })] }), _jsx("div", { style: { display: "flex", alignItems: "center", gap: 32 }, className: "nav-desktop", children: [
                         { label: "Cómo funciona", href: "#como-funciona" },
                         { label: "Características", href: "#caracteristicas" },
                     ].map((item) => (_jsx("a", { href: item.href, style: {
@@ -208,7 +208,7 @@ function LearningPathPreview() {
                                                             fontSize: 11,
                                                             fontWeight: 700,
                                                             flexShrink: 0,
-                                                        }, children: "\uD83D\uDD12" }), _jsxs("div", { children: [_jsx("div", { style: { fontSize: 13, fontWeight: 500, color: "#475569" }, children: "04. Redes Neuronales y Proyecto Final" }), _jsx("div", { style: { fontSize: 11, color: "#94A3B8" }, children: "Se desbloquea al aprobar el m\u00F3dulo 3" })] })] }), _jsx("span", { style: { fontSize: 11, color: "#94A3B8" }, children: "Bloqueado" })] })] })] }), _jsxs("div", { style: {
+                                                        }, children: _jsxs("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [_jsx("rect", { x: "3", y: "11", width: "18", height: "11", rx: "2", ry: "2" }), _jsx("path", { d: "M7 11V7a5 5 0 0 1 10 0v4" })] }) }), _jsxs("div", { children: [_jsx("div", { style: { fontSize: 13, fontWeight: 500, color: "#475569" }, children: "04. Redes Neuronales y Proyecto Final" }), _jsx("div", { style: { fontSize: 11, color: "#94A3B8" }, children: "Se desbloquea al aprobar el m\u00F3dulo 3" })] })] }), _jsx("span", { style: { fontSize: 11, color: "#94A3B8" }, children: "Bloqueado" })] })] })] }), _jsxs("div", { style: {
                             margin: "0 16px 16px",
                             padding: "12px 16px",
                             background: "#F8FAFC",
@@ -240,7 +240,7 @@ function LearningPathPreview() {
                     display: "flex",
                     alignItems: "center",
                     gap: 8,
-                }, children: [_jsx("span", { style: { fontSize: 18 }, children: "\uD83D\uDD25" }), _jsxs("div", { children: [_jsx("div", { style: { fontSize: 11, fontWeight: 700, color: "#0F172A" }, children: "Racha activa" }), _jsx("div", { style: { fontSize: 11, color: "#64748B" }, children: "12 d\u00EDas seguidos" })] })] })] }));
+                }, children: [_jsx("span", { style: { width: 28, height: 28, borderRadius: 8, background: "#FEF3C7", color: "#D97706", display: "inline-flex", alignItems: "center", justifyContent: "center" }, children: _jsx("svg", { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: _jsx("path", { d: "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 3z" }) }) }), _jsxs("div", { children: [_jsx("div", { style: { fontSize: 11, fontWeight: 700, color: "#0F172A" }, children: "Racha activa" }), _jsx("div", { style: { fontSize: 11, color: "#64748B" }, children: "12 d\u00EDas seguidos" })] })] })] }));
 }
 // ── Hero Section ────────────────────────────────────────────────────────────
 function Hero() {
@@ -523,16 +523,20 @@ function Footer() {
                                 display: "flex",
                                 alignItems: "center",
                                 justifyContent: "center",
-                            }, children: _jsxs("svg", { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: "#2563EB", strokeWidth: "2.2", children: [_jsx("path", { d: "M22 10v6M2 10l10-5 10 5-10 5z" }), _jsx("path", { d: "M6 12v5c3 3 9 3 12 0v-5" })] }) }), _jsx("span", { style: { fontSize: 15, fontWeight: 800, color: "#0F172A" }, children: "Adaptative" }), _jsx("span", { style: { fontSize: 15, fontWeight: 700, color: "#2563EB" }, children: "Master" })] }), _jsx("div", { style: { display: "flex", gap: 24 }, children: ["Privacidad", "Términos de servicio", "Soporte", "Contacto"].map((item) => (_jsx("a", { href: "#", style: {
+                            }, children: _jsxs("svg", { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: "#2563EB", strokeWidth: "2.2", children: [_jsx("path", { d: "M22 10v6M2 10l10-5 10 5-10 5z" }), _jsx("path", { d: "M6 12v5c3 3 9 3 12 0v-5" })] }) }), _jsx("span", { style: { fontSize: 15, fontWeight: 800, color: "#0F172A" }, children: "EstudiLab" }), _jsx("span", { style: { fontSize: 15, fontWeight: 700, color: "#2563EB" }, children: "Ai" })] }), _jsx("div", { style: { display: "flex", gap: 20, flexWrap: "wrap" }, children: [
+                        { label: "Cómo funciona", href: "#como-funciona" },
+                        { label: "Características", href: "#caracteristicas" },
+                        { label: "Soporte", href: "mailto:soporte@estudilabai.com" },
+                    ].map((item) => (_jsx("a", { href: item.href, style: {
                             fontSize: 13,
                             color: "#64748B",
                             textDecoration: "none",
                             transition: "color 0.15s ease",
-                        }, onMouseEnter: (e) => (e.currentTarget.style.color = "#0F172A"), onMouseLeave: (e) => (e.currentTarget.style.color = "#64748B"), children: item }, item))) }), _jsx("p", { style: { fontSize: 13, color: "#94A3B8", margin: 0 }, children: "\u00A9 2026 Adaptative Master. Todos los derechos reservados." })] }) }));
+                        }, onMouseEnter: (e) => (e.currentTarget.style.color = "#0F172A"), onMouseLeave: (e) => (e.currentTarget.style.color = "#64748B"), children: item.label }, item.label))) }), _jsx("p", { style: { fontSize: 13, color: "#94A3B8", margin: 0 }, children: "\u00A9 2026 EstudiLabAi. Todos los derechos reservados." })] }) }));
 }
 // ── Landing Page Wrapper ────────────────────────────────────────────────────
 function Landing() {
-    return (_jsxs("div", { style: { background: "#FFFFFF", minHeight: "100vh", color: "#0F172A" }, children: [_jsx(Nav, {}), _jsx(Hero, {}), _jsx(HowItWorks, {}), _jsx(Features, {}), _jsx(FinalCTA, {}), _jsx(Footer, {})] }));
+    return (_jsxs("div", { style: { background: "#FFFFFF", minHeight: "100vh", color: "#0F172A", overflowX: "hidden" }, children: [_jsx(Nav, {}), _jsx(Hero, {}), _jsx(HowItWorks, {}), _jsx(Features, {}), _jsx(FinalCTA, {}), _jsx(Footer, {})] }));
 }
 // ── Main App Router ─────────────────────────────────────────────────────────
 function PublicOnlyRoute({ children }) {

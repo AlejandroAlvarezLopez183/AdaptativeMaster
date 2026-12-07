@@ -98,7 +98,7 @@ function LessonNode({ lesson, chapterColor, offset, isLast, onActivate, }) {
                         }, className: isActive ? "node-active-pulse" : "", onMouseEnter: e => { if (!isLocked)
                             e.currentTarget.style.transform = "scale(1.07)"; }, onMouseLeave: e => { e.currentTarget.style.transform = "scale(1)"; }, children: isDone ? (_jsx("svg", { width: "24", height: "24", viewBox: "0 0 24 24", fill: "none", children: _jsx("path", { d: "M5 12L10 17L19 7", stroke: "#FFFFFF", strokeWidth: "2.5", strokeLinecap: "round", strokeLinejoin: "round" }) })) : isLocked ? (_jsxs("svg", { width: "20", height: "20", viewBox: "0 0 20 20", fill: "none", children: [_jsx("rect", { x: "4", y: "9", width: "12", height: "9", rx: "2", stroke: "#94A3B8", strokeWidth: "1.5", fill: "none" }), _jsx("path", { d: "M7 9V6C7 4.3 8.3 3 10 3C11.7 3 13 4.3 13 6V9", stroke: "#94A3B8", strokeWidth: "1.5", strokeLinecap: "round" })] })) : (_jsx(NodeIcon, { type: type, color: iconColor })) })), tooltip && (_jsxs("div", { style: {
                             position: "absolute",
-                            bottom: size + 10,
+                            ...(offset < 0 ? { top: size + 12 } : { bottom: size + 10 }),
                             left: "50%",
                             transform: "translateX(-50%)",
                             background: "#FFFFFF",
@@ -132,7 +132,7 @@ function LessonNode({ lesson, chapterColor, offset, isLast, onActivate, }) {
                             position: "absolute", top: size + 14, left: "50%",
                             transform: "translateX(-50%)", zIndex: 10, whiteSpace: "nowrap",
                         }, children: _jsx("button", { style: {
-                                background: chapterColor, color: "#0F2A2E", border: "none",
+                                background: chapterColor, color: "#FFFFFF", border: "none",
                                 borderRadius: 10, padding: "9px 16px", fontFamily: "Inter, sans-serif",
                                 fontSize: 13, fontWeight: 700, cursor: "pointer",
                                 boxShadow: `0 4px 20px ${chapterColor}40`, letterSpacing: "0.01em", transition: "opacity 0.15s",
@@ -325,7 +325,7 @@ export function LeccionDuolingoView({ rutaId, leccionId, onGoBack, onOpenLesson,
         return () => container.removeEventListener("wheel", handleWheel);
     }, [loading, chapters]);
     if (loading) {
-        return (_jsx("div", { style: { display: 'flex', justifyContent: 'center', padding: '100px 0', color: '#E8B94A' }, children: _jsx("p", { children: "Cargando ruta..." }) }));
+        return (_jsxs("div", { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '100px 0', color: '#64748B', gap: 12 }, children: [_jsx("div", { style: { width: 36, height: 36, border: '3px solid #E2E8F0', borderTopColor: '#2563EB', borderRadius: '50%', animation: 'spin 0.8s linear infinite' } }), _jsx("p", { style: { margin: 0, fontSize: 14, fontWeight: 500 }, children: "Cargando mapa de lecciones..." })] }));
     }
     if (chapters.length === 0) {
         return (_jsxs("div", { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, padding: '100px 0', color: '#64748B' }, children: [_jsx("p", { style: { margin: 0 }, children: "No se encontraron lecciones en esta ruta." }), onGoBack && (_jsx("button", { onClick: onGoBack, style: {
@@ -397,7 +397,7 @@ export function LeccionDuolingoView({ rutaId, leccionId, onGoBack, onOpenLesson,
                                             onOpenLesson(idStr);
                                     } }, lesson.id));
                             });
-                            return (_jsxs("div", { style: { display: "flex", flexDirection: "row", alignItems: "center" }, children: [_jsx(ChapterHeader, { chapter: chapter, isFirst: ci === 0 }), _jsx("div", { style: { display: "flex", flexDirection: "row", alignItems: "center" }, children: nodes }), ci < chapters.length - 1 && (_jsx("div", { style: { height: 3, width: 40, background: "rgba(245,243,238,0.06)", borderRadius: 4, margin: "0" } }))] }, chapter.id));
+                            return (_jsxs("div", { style: { display: "flex", flexDirection: "row", alignItems: "center" }, children: [_jsx(ChapterHeader, { chapter: chapter, isFirst: ci === 0 }), _jsx("div", { style: { display: "flex", flexDirection: "row", alignItems: "center" }, children: nodes }), ci < chapters.length - 1 && (_jsx("div", { style: { height: 3, width: 40, background: "#E2E8F0", borderRadius: 4, margin: "0" } }))] }, chapter.id));
                         }), _jsxs("div", { style: {
                                 display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center",
                                 marginLeft: 48, padding: "24px 22px", background: "#FFFFFF", borderRadius: 14,

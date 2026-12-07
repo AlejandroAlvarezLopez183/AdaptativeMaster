@@ -41,16 +41,21 @@ export function SocialView({ user }: SocialViewProps) {
     setLoading(true);
     setErrorMsg("");
     try {
-      const [busquedaData, salasData, misSesionesData] = await Promise.all([
-        sesionesClient.buscarCompaneros(token).catch(() => null),
-        sesionesClient.listarSalas(token).catch(() => []),
-        sesionesClient.listarMisSesiones(token).catch(() => []),
+      const [busqRes, salasRes, misRes] = await Promise.allSettled([
+        sesionesClient.buscarCompaneros(token),
+        sesionesClient.listarSalas(token),
+        sesionesClient.listarMisSesiones(token),
       ]);
-      if (busquedaData) setMatchmaking(busquedaData);
-      if (salasData) setSalasPublicas(salasData);
-      if (misSesionesData) setMisSesiones(misSesionesData);
-    } catch {
-      setErrorMsg("No se pudieron cargar los datos de estudio colaborativo.");
+      if (busqRes.status === "fulfilled") setMatchmaking(busqRes.value);
+      if (salasRes.status === "fulfilled") setSalasPublicas(salasRes.value);
+      if (misRes.status === "fulfilled") setMisSesiones(misRes.value);
+      if (
+        busqRes.status === "rejected" &&
+        salasRes.status === "rejected" &&
+        misRes.status === "rejected"
+      ) {
+        setErrorMsg("No se pudieron cargar los datos de estudio colaborativo. Revisa tu conexión.");
+      }
     } finally {
       setLoading(false);
     }
@@ -96,7 +101,7 @@ export function SocialView({ user }: SocialViewProps) {
     setSearchParams({ sala: sala.codigo_invitacion });
   };
 
-  const handleCrearSala = async (tema: string) => {
+  const handleCrearSala = async (tema: string): Promise<boolean> => {
     setCreandoSala(true);
     setErrorMsg("");
     setNoticeMsg("");
@@ -104,14 +109,16 @@ export function SocialView({ user }: SocialViewProps) {
       const nuevaSala = await sesionesClient.crearSala(token, tema);
       setSalaNotice("");
       abrirSala(nuevaSala);
+      return true;
     } catch (err: any) {
       setErrorMsg(err.message || "Error al crear la sala de estudio.");
+      return false;
     } finally {
       setCreandoSala(false);
     }
   };
 
-  const handleUnirsePorCodigo = async (codigo: string) => {
+  const handleUnirsePorCodigo = async (codigo: string): Promise<boolean> => {
     setUniendoseSala(true);
     setErrorMsg("");
     setNoticeMsg("");
@@ -119,8 +126,10 @@ export function SocialView({ user }: SocialViewProps) {
       const sala = await sesionesClient.unirsePorCodigo(token, codigo);
       setSalaNotice("");
       abrirSala(sala);
+      return true;
     } catch (err: any) {
       setErrorMsg(err.message || "No se pudo acceder a la sala con ese código.");
+      return false;
     } finally {
       setUniendoseSala(false);
     }

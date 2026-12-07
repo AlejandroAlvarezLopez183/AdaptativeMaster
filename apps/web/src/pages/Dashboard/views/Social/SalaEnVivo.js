@@ -25,6 +25,9 @@ export function SalaEnVivo({ user, token, salaInicial, noticeInicial, onSalir, }
     const [retoFinalizado, setRetoFinalizado] = useState(false);
     const [aciertosEquipo, setAciertosEquipo] = useState(0);
     const [modoReto, setModoReto] = useState("equipo");
+    const modoRetoRef = useRef("equipo");
+    modoRetoRef.current = modoReto;
+    const exitedRef = useRef(false);
     const [puntajesDuelo, setPuntajesDuelo] = useState([]);
     const [respondieronIds, setRespondieronIds] = useState([]);
     // Checklist de objetivos compartidos
@@ -60,7 +63,7 @@ export function SalaEnVivo({ user, token, salaInicial, noticeInicial, onSalir, }
             if (manualCloseRef.current)
                 return;
             setWsStatus(reconnectAttemptsRef.current > 0 ? "reconnecting" : "connecting");
-            const wsUrl = `${getWsBaseUrl()}/sesiones/ws/${salaInicial.id}?token=${token}`;
+            const wsUrl = `${getWsBaseUrl()}/sesiones/ws/${salaInicial.id}?token=${encodeURIComponent(token)}`;
             const ws = new WebSocket(wsUrl);
             wsRef.current = ws;
             ws.onopen = () => {
@@ -74,6 +77,15 @@ export function SalaEnVivo({ user, token, salaInicial, noticeInicial, onSalir, }
                         setMensajes((prev) => prev.some((m) => m.id === data.mensaje.id) ? prev : [...prev, data.mensaje]);
                     }
                     else if (data.type === "usuario_conectado" || data.type === "usuario_desconectado") {
+                        if (data.type === "usuario_desconectado" && data.user_id) {
+                            setTypingMap((prev) => {
+                                if (!(data.user_id in prev))
+                                    return prev;
+                                const next = { ...prev };
+                                delete next[data.user_id];
+                                return next;
+                            });
+                        }
                         if (Array.isArray(data.usuarios)) {
                             setSala((prev) => ({
                                 ...prev,
@@ -160,11 +172,21 @@ export function SalaEnVivo({ user, token, salaInicial, noticeInicial, onSalir, }
                         setObjetivos(Array.isArray(data.objetivos) ? data.objetivos : []);
                     }
                     else if (data.type === "duelo_actualizado") {
-                        setModoReto(data.modo === "duelo" ? "duelo" : "equipo");
+                        const nuevoModo = data.modo === "duelo" ? "duelo" : "equipo";
+                        if (nuevoModo !== modoRetoRef.current) {
+                            setIndiceReto(0);
+                            setOpcionSeleccionada(null);
+                            setRetoRespondido(false);
+                            setRetoFinalizado(false);
+                        }
+                        setModoReto(nuevoModo);
                         setPuntajesDuelo(Object.values(data.puntajes || {}));
                         setRespondieronIds(Array.isArray(data.respondieron_ids) ? data.respondieron_ids : []);
                     }
                     else if (data.type === "sala_finalizada") {
+                        if (exitedRef.current)
+                            return;
+                        exitedRef.current = true;
                         manualCloseRef.current = true;
                         ws.close();
                         onSalir(data.message || "La sala fue finalizada por su creador.", data.resumen);
@@ -175,8 +197,12 @@ export function SalaEnVivo({ user, token, salaInicial, noticeInicial, onSalir, }
                 }
             };
             ws.onclose = (ev) => {
-                if (manualCloseRef.current || ev.code === 1008)
+                if (manualCloseRef.current)
                     return;
+                if (ev.code === 1008) {
+                    setErrorMsg("Tu sesión expiró o no es válida para esta sala. Inicia sesión nuevamente.");
+                    return;
+                }
                 setWsStatus("reconnecting");
                 const delay = Math.min(8000, 1200 * Math.pow(1.6, reconnectAttemptsRef.current));
                 reconnectAttemptsRef.current += 1;
@@ -317,10 +343,15 @@ export function SalaEnVivo({ user, token, salaInicial, noticeInicial, onSalir, }
             });
         }
     };
-    const handleCopiarCodigo = () => {
-        navigator.clipboard.writeText(sala.codigo_invitacion);
-        setCopiado(true);
-        setTimeout(() => setCopiado(false), 2000);
+    const handleCopiarCodigo = async () => {
+        try {
+            await navigator.clipboard.writeText(sala.codigo_invitacion);
+            setCopiado(true);
+            setTimeout(() => setCopiado(false), 2000);
+        }
+        catch {
+            setErrorMsg("No se pudo copiar automáticamente. Código: " + sala.codigo_invitacion);
+        }
     };
     const handleVolverASalas = () => {
         manualCloseRef.current = true;
@@ -351,7 +382,10 @@ export function SalaEnVivo({ user, token, salaInicial, noticeInicial, onSalir, }
         manualCloseRef.current = true;
         try {
             const resumen = await sesionesClient.finalizarSala(token, sala.id);
-            onSalir("Sala finalizada correctamente.", resumen);
+            if (!exitedRef.current) {
+                exitedRef.current = true;
+                onSalir("Sala finalizada correctamente.", resumen);
+            }
         }
         catch (err) {
             manualCloseRef.current = false;
@@ -451,7 +485,7 @@ export function SalaEnVivo({ user, token, salaInicial, noticeInicial, onSalir, }
                     fontSize: 13,
                 }, children: errorMsg })), _jsx(ObjetivosSesionBar, { objetivos: objetivos, onSync: handleSyncObjetivos }), _jsxs("div", { style: {
                     display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
                     gap: 16,
                     flex: 1,
                     minHeight: 0,
@@ -488,7 +522,7 @@ export function SalaEnVivo({ user, token, salaInicial, noticeInicial, onSalir, }
                                             borderBottom: salaTab === "notas" ? "2px solid #2563EB" : "2px solid transparent",
                                             color: salaTab === "notas" ? "#2563EB" : "#64748B",
                                             cursor: "pointer",
-                                        }, children: "Pizarra Colaborativa" })] }), _jsx("div", { style: { flex: 1, minHeight: 0, padding: 22, overflowY: "auto" }, children: _jsx("div", { className: "tab-fade-in", style: { height: "100%" }, children: salaTab === "reto" ? (_jsx(RetoColaborativoPanel, { temaSala: sala.tema, retos: retos, indiceReto: indiceReto, opcionSeleccionada: opcionSeleccionada, retoRespondido: retoRespondido, retoFinalizado: retoFinalizado, aciertosEquipo: aciertosEquipo, generandoReto: generandoReto, modoReto: modoReto, puntajesDuelo: puntajesDuelo, respondieronCount: respondieronIds.length, totalParticipantes: sala.participantes.length, currentUserId: user?.id, onCambiarModo: handleCambiarModoReto, onGenerarReto: handleGenerarReto, onResponder: handleResponderReto, onSiguiente: handleSiguienteReto })) : (_jsx(PizarraColaborativaPanel, { temaSala: sala.tema, contenido: apuntes, ultimoEditor: ultimoEditorPizarra, onChange: handleApuntesChange })) }, salaTab) })] }), _jsx(ChatSalaPanel, { user: user, creadorId: sala.creador_id, participantes: sala.participantes, mensajes: mensajes, usuariosEscribiendo: Object.values(typingMap), tutorEscribiendo: tutorEscribiendo, onEnviarMensaje: handleEnviarMensaje, onTypingChange: handleTypingChange })] }), confirmAction && (_jsx("div", { className: "modal-backdrop-in", onClick: () => !finalizando && setConfirmAction(null), style: {
+                                        }, children: "Pizarra Colaborativa" })] }), _jsx("div", { style: { flex: 1, minHeight: 0, padding: 22, overflowY: "auto" }, children: _jsx("div", { className: "tab-fade-in", style: { height: "100%" }, children: salaTab === "reto" ? (_jsx(RetoColaborativoPanel, { temaSala: sala.tema, retos: retos, indiceReto: indiceReto, opcionSeleccionada: opcionSeleccionada, retoRespondido: retoRespondido, retoFinalizado: retoFinalizado, aciertosEquipo: aciertosEquipo, generandoReto: generandoReto, modoReto: modoReto, puntajesDuelo: puntajesDuelo, respondieronCount: respondieronIds.length, totalParticipantes: sala.participantes.length, currentUserId: user?.id, puedeAvanzarDuelo: esCreador, onCambiarModo: handleCambiarModoReto, onGenerarReto: handleGenerarReto, onResponder: handleResponderReto, onSiguiente: handleSiguienteReto })) : (_jsx(PizarraColaborativaPanel, { temaSala: sala.tema, contenido: apuntes, ultimoEditor: ultimoEditorPizarra, onChange: handleApuntesChange })) }, salaTab) })] }), _jsx(ChatSalaPanel, { user: user, creadorId: sala.creador_id, participantes: sala.participantes, mensajes: mensajes, usuariosEscribiendo: Object.values(typingMap), tutorEscribiendo: tutorEscribiendo, onEnviarMensaje: handleEnviarMensaje, onTypingChange: handleTypingChange })] }), confirmAction && (_jsx("div", { className: "modal-backdrop-in", onClick: () => !finalizando && setConfirmAction(null), style: {
                     position: "fixed",
                     inset: 0,
                     background: "rgba(15, 23, 42, 0.55)",

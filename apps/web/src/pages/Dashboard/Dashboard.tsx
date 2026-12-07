@@ -361,15 +361,16 @@ export default function Dashboard() {
         
         {/* Top Bar Header */}
         <header style={{
-          height: 56,
+          minHeight: 56,
           background: "#FFFFFF",
           borderBottom: "1px solid #E2E8F0",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          padding: isMobile ? "0 16px" : "0 32px",
+          padding: isMobile ? "10px 16px" : "8px 32px",
           flexShrink: 0,
           gap: 12,
+          flexWrap: "wrap",
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
             {isMobile && (
@@ -452,7 +453,7 @@ export default function Dashboard() {
         </header>
 
         {/* Scrollable View Area */}
-        <main ref={mainRef} style={{ flex: 1, padding: isMobile ? "18px 16px" : "32px 40px", overflowY: "auto", background: "#F8FAFC" }}>
+        <main ref={mainRef} style={{ flex: 1, padding: isMobile ? "18px 16px" : "32px 40px", overflowY: "auto", overflowX: "hidden", background: "#F8FAFC" }}>
           <div key={location.pathname} className={viewAnimClass} style={{ minHeight: "100%" }}>
           {active === "ayuda" ? (
             <AyudaView />

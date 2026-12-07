@@ -7,6 +7,43 @@ interface ConfigPrivacidadProps {
   onUpdateUser?: (user: UserResponse) => void;
 }
 
+interface ToggleProps {
+  label: string;
+  desc: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}
+
+function Toggle({ label, desc, checked, onChange }: ToggleProps) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, padding: '16px 0', borderBottom: '1px solid #F1F5F9' }}>
+      <div>
+        <div style={{ color: '#0F172A', fontSize: '14px', fontWeight: 600 }}>{label}</div>
+        <div style={{ color: '#64748B', fontSize: '13px', marginTop: '2px' }}>{desc}</div>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        style={{
+          width: '44px', height: '24px', borderRadius: '12px', border: 'none', padding: 0,
+          background: checked ? '#2563EB' : '#CBD5E1',
+          cursor: 'pointer', position: 'relative', transition: 'background 0.2s ease',
+          flexShrink: 0
+        }}
+      >
+        <span style={{
+          width: '20px', height: '20px', borderRadius: '50%', background: '#FFFFFF',
+          position: 'absolute', top: '2px', left: checked ? '22px' : '2px',
+          transition: 'left 0.2s ease', boxShadow: '0 1px 2px rgba(0,0,0,0.2)',
+          display: 'block'
+        }} />
+      </button>
+    </div>
+  );
+}
+
 export function ConfigPrivacidad({ user, onBack, onUpdateUser }: ConfigPrivacidadProps) {
   const prefs = user?.preferencias || {};
   const [perfilPublico, setPerfilPublico] = useState(prefs.perfilPublico ?? false);
@@ -42,30 +79,6 @@ export function ConfigPrivacidad({ user, onBack, onUpdateUser }: ConfigPrivacida
       setLoading(false);
     }
   };
-
-  const Toggle = ({ label, desc, checked, onChange }: any) => (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 0', borderBottom: '1px solid #F1F5F9' }}>
-      <div>
-        <div style={{ color: '#0F172A', fontSize: '14px', fontWeight: 600 }}>{label}</div>
-        <div style={{ color: '#64748B', fontSize: '13px', marginTop: '2px' }}>{desc}</div>
-      </div>
-      <div 
-        onClick={() => onChange(!checked)}
-        style={{
-          width: '44px', height: '24px', borderRadius: '12px',
-          background: checked ? '#2563EB' : '#CBD5E1',
-          cursor: 'pointer', position: 'relative', transition: 'background 0.2s ease',
-          flexShrink: 0
-        }}
-      >
-        <div style={{
-          width: '20px', height: '20px', borderRadius: '50%', background: '#FFFFFF',
-          position: 'absolute', top: '2px', left: checked ? '22px' : '2px',
-          transition: 'left 0.2s ease', boxShadow: '0 1px 2px rgba(0,0,0,0.2)'
-        }} />
-      </div>
-    </div>
-  );
 
   return (
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>

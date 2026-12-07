@@ -107,7 +107,7 @@ export function AyudaView() {
       items: [
         {
           q: "Correo de soporte técnico",
-          a: "Escríbenos a soporte@estudilabai.com indicando el módulo y los pasos para reproducir tu consulta.",
+          a: "Escríbenos a soporte@adaptativemaster.com indicando el módulo y los pasos para reproducir tu consulta.",
         },
         {
           q: "Horario de atención",
@@ -122,9 +122,10 @@ export function AyudaView() {
   const handleSubmitReporte = (e: React.FormEvent) => {
     e.preventDefault();
     if (!reporteAsunto.trim() || !reporteDetalle.trim()) return;
+    const subject = encodeURIComponent(`[Adaptative Master] ${reporteAsunto.trim()}`);
+    const body = encodeURIComponent(reporteDetalle.trim());
+    window.location.href = `mailto:soporte@adaptativemaster.com?subject=${subject}&body=${body}`;
     setReporteEnviado(true);
-    setReporteAsunto("");
-    setReporteDetalle("");
   };
 
   return (
@@ -202,8 +203,21 @@ export function AyudaView() {
 
         {activeTopic.id === "reporte" ? (
           reporteEnviado ? (
-            <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', color: '#065F46', borderRadius: 10, padding: '14px 16px', fontSize: 13.5 }}>
-              <strong>Reporte registrado.</strong> Gracias por ayudarnos a mejorar EstudiLabAi. Nuestro equipo revisará los detalles enviados.
+            <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', color: '#065F46', borderRadius: 10, padding: '14px 16px', fontSize: 13.5, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div>
+                <strong>Borrador de correo preparado.</strong> Si tu cliente de correo no se abrió automáticamente, escríbenos a <strong>soporte@adaptativemaster.com</strong> con los detalles del problema.
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setReporteEnviado(false);
+                  setReporteAsunto("");
+                  setReporteDetalle("");
+                }}
+                style={{ alignSelf: 'flex-start', background: '#FFFFFF', border: '1px solid #A7F3D0', color: '#065F46', borderRadius: 6, padding: '6px 12px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}
+              >
+                Redactar otro reporte
+              </button>
             </div>
           ) : (
             <form onSubmit={handleSubmitReporte} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

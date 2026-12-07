@@ -38,7 +38,7 @@ export function ProgresoView() {
     const stats = [
         {
             label: "Racha actual",
-            value: `${rachaActual} días`,
+            value: `${rachaActual} ${rachaActual === 1 ? "día" : "días"}`,
             caption: "Constancia de estudio",
             bg: "#FEF3C7",
             iconColor: "#D97706",
@@ -72,7 +72,7 @@ export function ProgresoView() {
                     padding: 24,
                     boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
                     marginBottom: 20
-                }, children: [_jsxs("div", { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 12 }, children: [_jsxs("div", { children: [_jsx("span", { style: { fontSize: 12, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 600 }, children: "Progreso general de la ruta activa" }), _jsx("div", { style: { fontSize: 14, color: '#0F172A', marginTop: 2 }, children: "Avanza a tu ritmo completando lecciones y evaluaciones" })] }), _jsxs("span", { style: { fontSize: 28, fontWeight: 800, color: '#0F172A', lineHeight: 1 }, children: [progresoRuta, "%"] })] }), _jsx("div", { style: { width: '100%', height: 8, background: '#F1F5F9', borderRadius: 4, overflow: 'hidden' }, children: _jsx("div", { style: { width: `${progresoRuta}%`, height: '100%', background: '#2563EB', borderRadius: 4, transition: 'width 0.4s ease' } }) })] }), _jsx("div", { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 24 }, children: stats.map((stat, idx) => (_jsxs("div", { style: {
+                }, children: [_jsxs("div", { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 12 }, children: [_jsxs("div", { children: [_jsx("span", { style: { fontSize: 12, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 600 }, children: "Progreso general de tus rutas" }), _jsx("div", { style: { fontSize: 14, color: '#0F172A', marginTop: 2 }, children: "Avanza a tu ritmo completando lecciones y evaluaciones" })] }), _jsxs("span", { style: { fontSize: 28, fontWeight: 800, color: '#0F172A', lineHeight: 1 }, children: [progresoRuta, "%"] })] }), _jsx("div", { style: { width: '100%', height: 8, background: '#F1F5F9', borderRadius: 4, overflow: 'hidden' }, children: _jsx("div", { style: { width: `${progresoRuta}%`, height: '100%', background: '#2563EB', borderRadius: 4, transition: 'width 0.4s ease' } }) })] }), _jsx("div", { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 24 }, children: stats.map((stat, idx) => (_jsxs("div", { style: {
                         background: '#FFFFFF',
                         border: '1px solid #E2E8F0',
                         borderRadius: 12,

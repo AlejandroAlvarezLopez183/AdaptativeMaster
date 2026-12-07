@@ -16,8 +16,8 @@ interface SocialLobbyProps {
   creandoSala: boolean;
   uniendoseSala: boolean;
   onRefresh: () => void;
-  onCrearSala: (tema: string) => Promise<void>;
-  onUnirsePorCodigo: (codigo: string) => Promise<void>;
+  onCrearSala: (tema: string) => Promise<boolean | void>;
+  onUnirsePorCodigo: (codigo: string) => Promise<boolean | void>;
   onEntrarASala: (codigo: string) => Promise<void>;
   onFinalizarSalaDesdeLobby: (sesionId: string) => Promise<void>;
   onVerResumenSesion: (sesionId: string) => Promise<void>;
@@ -72,16 +72,20 @@ export function SocialLobby({
   const handleSubmitCrear = async (e: React.FormEvent) => {
     e.preventDefault();
     const tema = temaNuevo.trim() || "Estudio Colaborativo";
-    await onCrearSala(tema);
-    setTemaNuevo("");
-    setShowCrearModal(false);
+    const ok = await onCrearSala(tema);
+    if (ok !== false) {
+      setTemaNuevo("");
+      setShowCrearModal(false);
+    }
   };
 
   const handleSubmitUnirse = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!codigoUnirse.trim()) return;
-    await onUnirsePorCodigo(codigoUnirse.trim());
-    setCodigoUnirse("");
+    const ok = await onUnirsePorCodigo(codigoUnirse.trim());
+    if (ok !== false) {
+      setCodigoUnirse("");
+    }
   };
 
   const handleFinalizarClick = (sesionId: string) => {
@@ -352,7 +356,7 @@ export function SocialLobby({
           marginBottom: 20,
         }}
       >
-        <div style={{ display: "flex", gap: 6 }}>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {[
             { id: "salas", label: "Salas activas", count: salasPublicas.length },
             { id: "mis_sesiones", label: "Mis sesiones", count: misSesiones.length },

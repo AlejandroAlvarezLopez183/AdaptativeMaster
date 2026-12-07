@@ -4,6 +4,13 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
+function formatHoraUtc(iso) {
+    if (!iso)
+        return "";
+    const hasTz = /[zZ]|[+-]\d{2}:\d{2}$/.test(iso);
+    const d = new Date(hasTz ? iso : `${iso}Z`);
+    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
 export function ChatSalaPanel({ user, creadorId, participantes, mensajes, usuariosEscribiendo, tutorEscribiendo = false, onEnviarMensaje, onTypingChange, }) {
     const [nuevoMensaje, setNuevoMensaje] = useState("");
     const messagesListRef = useRef(null);
@@ -16,6 +23,12 @@ export function ChatSalaPanel({ user, creadorId, participantes, mensajes, usuari
             el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
         }
     }, [mensajes, usuariosEscribiendo, tutorEscribiendo]);
+    useEffect(() => {
+        return () => {
+            if (typingTimeoutRef.current)
+                clearTimeout(typingTimeoutRef.current);
+        };
+    }, []);
     const handleInputChange = (val) => {
         setNuevoMensaje(val);
         if (val.trim().length > 0) {
@@ -101,7 +114,7 @@ export function ChatSalaPanel({ user, creadorId, participantes, mensajes, usuari
                     gap: 10,
                 }, children: [mensajes.length === 0 ? (_jsxs("div", { style: { textAlign: "center", color: "#94A3B8", fontSize: 13, margin: "auto", padding: "0 12px" }, children: ["No hay mensajes a\u00FAn. \u00A1Saluda a tu equipo o escribe ", _jsx("strong", { children: "@tutor" }), " seguido de una duda!"] })) : (mensajes.map((m) => {
                         const esTutor = Boolean(m.es_tutor_ia || m.usuario_id === "tutor-ia");
-                        const esMio = !esTutor && Boolean(user && (m.usuario_id === user.id || m.usuario_nombre === user.nombre));
+                        const esMio = !esTutor && Boolean(user && m.usuario_id === user.id);
                         if (esTutor) {
                             return (_jsxs("div", { style: {
                                     display: "flex",
@@ -116,7 +129,7 @@ export function ChatSalaPanel({ user, creadorId, participantes, mensajes, usuari
                                                     border: "1px solid #C7D2FE",
                                                     padding: "1px 8px",
                                                     borderRadius: 10,
-                                                }, children: "Tutor IA" }), _jsx("span", { style: { fontSize: 10, color: "#94A3B8" }, children: new Date(m.enviado_en).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })] }), _jsx("div", { className: "markdown-content", style: {
+                                                }, children: "Tutor IA" }), _jsx("span", { style: { fontSize: 10, color: "#94A3B8" }, children: formatHoraUtc(m.enviado_en) })] }), _jsx("div", { className: "markdown-content", style: {
                                             maxWidth: "94%",
                                             padding: "12px 15px",
                                             borderRadius: "12px 12px 12px 2px",
@@ -132,7 +145,7 @@ export function ChatSalaPanel({ user, creadorId, participantes, mensajes, usuari
                                 display: "flex",
                                 flexDirection: "column",
                                 alignItems: esMio ? "flex-end" : "flex-start",
-                            }, children: [_jsxs("div", { style: { display: "flex", alignItems: "baseline", gap: 6, marginBottom: 2 }, children: [_jsx("span", { style: { fontSize: 11, fontWeight: 700, color: esMio ? "#2563EB" : "#334155" }, children: esMio ? "Tú" : m.usuario_nombre }), _jsx("span", { style: { fontSize: 10, color: "#94A3B8" }, children: new Date(m.enviado_en).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })] }), _jsx("div", { style: {
+                            }, children: [_jsxs("div", { style: { display: "flex", alignItems: "baseline", gap: 6, marginBottom: 2 }, children: [_jsx("span", { style: { fontSize: 11, fontWeight: 700, color: esMio ? "#2563EB" : "#334155" }, children: esMio ? "Tú" : m.usuario_nombre }), _jsx("span", { style: { fontSize: 10, color: "#94A3B8" }, children: formatHoraUtc(m.enviado_en) })] }), _jsx("div", { style: {
                                         maxWidth: "85%",
                                         padding: "8px 13px",
                                         borderRadius: esMio ? "12px 12px 2px 12px" : "12px 12px 12px 2px",

@@ -72,15 +72,20 @@ export function TutorView({
   const [loading, setLoading] = useState(true);
   const [loadingChat, setLoadingChat] = useState(false);
   const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [activeRutaId, setActiveRutaId] = useState<string | null>(rutaId || null);
   const [activeLeccionId, setActiveLeccionId] = useState<string | null>(leccionId || null);
+  const activeLeccionRef = useRef<string | null>(activeLeccionId);
+  activeLeccionRef.current = activeLeccionId;
   const [todasLasRutas, setTodasLasRutas] = useState<{ id: string; titulo: string }[]>([]);
 
-  // Panel de historial state
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  // Panel de historial state (cerrado por defecto en móvil < 900px)
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(
+    () => typeof window === "undefined" || window.innerWidth >= 900
+  );
   const [searchHistory, setSearchHistory] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -356,19 +361,21 @@ export function TutorView({
   };
 
   const handleSend = async (text: string) => {
-    if (!text.trim() || !activeLeccionId) return;
+    if (!text.trim() || !activeLeccionId || sending) return;
     const token = localStorage.getItem("token");
     if (!token) return;
 
+    const targetLeccionId = activeLeccionId;
     const nowIso = new Date().toISOString();
-    const tempId = Date.now().toString();
+    const tempId = `temp-${Date.now()}`;
     const trimmed = text.trim();
 
+    setSendError(null);
     setMensajes((prev) => [
       ...prev,
       {
         id: tempId,
-        leccion_id: activeLeccionId,
+        leccion_id: targetLeccionId,
         rol: "user",
         text: trimmed,
         creado_en: nowIso,
@@ -380,13 +387,13 @@ export function TutorView({
 
     // Actualización optimista del historial lateral
     const leccionNombre =
-      ruta?.temario?.find((t) => t.id === activeLeccionId)?.nombre || "Lección";
+      ruta?.temario?.find((t) => t.id === targetLeccionId)?.nombre || "Lección";
     const rutaNombre = ruta?.titulo || "Ruta de aprendizaje";
 
     setConversaciones((prev) => {
-      const existing = prev.find((c) => c.leccion_id === activeLeccionId);
+      const existing = prev.find((c) => c.leccion_id === targetLeccionId);
       const updatedItem: TutorConversacionResumen = {
-        leccion_id: activeLeccionId,
+        leccion_id: targetLeccionId,
         leccion_titulo: existing?.leccion_titulo || leccionNombre,
         ruta_id: activeRutaId || existing?.ruta_id || "",
         ruta_tema: existing?.ruta_tema || rutaNombre,
@@ -395,15 +402,23 @@ export function TutorView({
         ultimo_mensaje_en: nowIso,
         total_mensajes: (existing?.total_mensajes || 0) + 1,
       };
-      return [updatedItem, ...prev.filter((c) => c.leccion_id !== activeLeccionId)];
+      return [updatedItem, ...prev.filter((c) => c.leccion_id !== targetLeccionId)];
     });
 
     try {
-      const res = await iaClient.chatTutor(activeLeccionId, { text: trimmed }, token);
-      setMensajes((prev) => [...prev, res]);
+      const res = await iaClient.chatTutor(targetLeccionId, { text: trimmed }, token);
+      if (activeLeccionRef.current === targetLeccionId) {
+        setMensajes((prev) => [...prev, res]);
+      }
       await refreshConversaciones();
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error al enviar mensaje", error);
+      if (activeLeccionRef.current === targetLeccionId) {
+        setMensajes((prev) => prev.filter((m) => m.id !== tempId));
+        setInputMsg(trimmed);
+      }
+      setSendError(error?.message || "No se pudo enviar tu consulta al Tutor IA. Intenta de nuevo.");
+      await refreshConversaciones();
     } finally {
       setSending(false);
     }
@@ -928,6 +943,19 @@ export function TutorView({
           height: "100%",
         }}
       >
+        {sendError && (
+          <div style={{ background: "#FEF2F2", border: "1px solid #FECACA", color: "#DC2626", padding: "10px 14px", borderRadius: 10, fontSize: 13, marginBottom: 12, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+            <span>{sendError}</span>
+            <button
+              type="button"
+              onClick={() => setSendError(null)}
+              style={{ background: "transparent", border: "none", color: "#DC2626", cursor: "pointer", fontWeight: 700, fontSize: 14 }}
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         {/* Barra de Contexto Actual */}
         <div
           style={{
@@ -1073,7 +1101,7 @@ export function TutorView({
                   const hasMsgs = conversaciones.some((c) => c.leccion_id === t.id);
                   return (
                     <option key={t.id} value={t.id}>
-                      {hasMsgs ? "💬 " : ""}
+                      {hasMsgs ? "[Chat] " : ""}
                       {t.nombre}
                     </option>
                   );
@@ -1087,7 +1115,14 @@ export function TutorView({
               onClick={() => {
                 onSelectRuta?.(activeRutaId);
                 onSelectLeccion?.(activeLeccionId);
-                setActive("leccion_contenido");
+                const nodo = ruta?.temario?.find((t) => t.id === activeLeccionId);
+                if (nodo?.tipo === "quiz" || nodo?.tipo === "boss") {
+                  setActive("examen");
+                } else if (nodo?.tipo === "minijuego") {
+                  setActive("minijuego");
+                } else {
+                  setActive("leccion_contenido");
+                }
               }}
               title="Abrir el contenido teórico de esta lección"
               style={{
@@ -1608,7 +1643,7 @@ export function TutorView({
                       const yaTieneChat = conversaciones.some((c) => c.leccion_id === t.id);
                       return (
                         <option key={t.id} value={t.id}>
-                          {yaTieneChat ? "💬 (Con historial) " : "✨ (Nuevo) "}
+                          {yaTieneChat ? "(Con historial) " : "(Nuevo) "}
                           {t.nombre}
                         </option>
                       );

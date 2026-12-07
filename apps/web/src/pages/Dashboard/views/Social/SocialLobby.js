@@ -27,16 +27,20 @@ export function SocialLobby({ user, loading, errorMsg, noticeMsg, matchmaking, s
     const handleSubmitCrear = async (e) => {
         e.preventDefault();
         const tema = temaNuevo.trim() || "Estudio Colaborativo";
-        await onCrearSala(tema);
-        setTemaNuevo("");
-        setShowCrearModal(false);
+        const ok = await onCrearSala(tema);
+        if (ok !== false) {
+            setTemaNuevo("");
+            setShowCrearModal(false);
+        }
     };
     const handleSubmitUnirse = async (e) => {
         e.preventDefault();
         if (!codigoUnirse.trim())
             return;
-        await onUnirsePorCodigo(codigoUnirse.trim());
-        setCodigoUnirse("");
+        const ok = await onUnirsePorCodigo(codigoUnirse.trim());
+        if (ok !== false) {
+            setCodigoUnirse("");
+        }
     };
     const handleFinalizarClick = (sesionId) => {
         setConfirmFinalizarId(sesionId);
@@ -186,7 +190,7 @@ export function SocialLobby({ user, loading, errorMsg, noticeMsg, matchmaking, s
                     gap: 12,
                     borderBottom: "1px solid #E2E8F0",
                     marginBottom: 20,
-                }, children: [_jsx("div", { style: { display: "flex", gap: 6 }, children: [
+                }, children: [_jsx("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" }, children: [
                             { id: "salas", label: "Salas activas", count: salasPublicas.length },
                             { id: "mis_sesiones", label: "Mis sesiones", count: misSesiones.length },
                             { id: "companeros", label: "Compañeros", count: companeros.length },

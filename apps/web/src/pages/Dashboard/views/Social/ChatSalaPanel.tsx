@@ -16,6 +16,13 @@ interface ChatSalaPanelProps {
   onTypingChange: (escribiendo: boolean) => void;
 }
 
+function formatHoraUtc(iso: string): string {
+  if (!iso) return "";
+  const hasTz = /[zZ]|[+-]\d{2}:\d{2}$/.test(iso);
+  const d = new Date(hasTz ? iso : `${iso}Z`);
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
 export function ChatSalaPanel({
   user,
   creadorId,
@@ -38,6 +45,12 @@ export function ChatSalaPanel({
       el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
     }
   }, [mensajes, usuariosEscribiendo, tutorEscribiendo]);
+
+  useEffect(() => {
+    return () => {
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    };
+  }, []);
 
   const handleInputChange = (val: string) => {
     setNuevoMensaje(val);
@@ -169,8 +182,7 @@ export function ChatSalaPanel({
         ) : (
           mensajes.map((m) => {
             const esTutor = Boolean(m.es_tutor_ia || m.usuario_id === "tutor-ia");
-            const esMio =
-              !esTutor && Boolean(user && (m.usuario_id === user.id || m.usuario_nombre === user.nombre));
+            const esMio = !esTutor && Boolean(user && m.usuario_id === user.id);
 
             if (esTutor) {
               return (
@@ -198,7 +210,7 @@ export function ChatSalaPanel({
                       Tutor IA
                     </span>
                     <span style={{ fontSize: 10, color: "#94A3B8" }}>
-                      {new Date(m.enviado_en).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      {formatHoraUtc(m.enviado_en)}
                     </span>
                   </div>
                   <div
@@ -240,7 +252,7 @@ export function ChatSalaPanel({
                     {esMio ? "Tú" : m.usuario_nombre}
                   </span>
                   <span style={{ fontSize: 10, color: "#94A3B8" }}>
-                    {new Date(m.enviado_en).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    {formatHoraUtc(m.enviado_en)}
                   </span>
                 </div>
                 <div

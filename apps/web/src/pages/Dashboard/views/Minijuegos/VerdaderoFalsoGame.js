@@ -24,10 +24,12 @@ export function VerdaderoFalsoGame({ datos, onComplete }) {
             return;
         const esCorrecto = respuestaUsuario !== null && respuestaUsuario === preguntaActual.es_verdad;
         setResultado(esCorrecto ? "correcto" : "error");
+        let updatedScore = score;
         if (esCorrecto) {
             const nuevoStreak = streak + 1;
             setStreak(nuevoStreak);
-            setScore(s => s + 50 + nuevoStreak * 10);
+            updatedScore = score + 50 + nuevoStreak * 10;
+            setScore(updatedScore);
         }
         else {
             setStreak(0);
@@ -40,7 +42,7 @@ export function VerdaderoFalsoGame({ datos, onComplete }) {
             }
             else {
                 setFinished(true);
-                onComplete(score + (esCorrecto ? 50 : 0));
+                onComplete(updatedScore);
             }
         }, 1800);
     };
@@ -48,7 +50,7 @@ export function VerdaderoFalsoGame({ datos, onComplete }) {
         return null;
     const timerPercent = (timeLeft / 8) * 100;
     const timerColor = timeLeft <= 3 ? "#DC2626" : timeLeft <= 5 ? "#D97706" : "#059669";
-    return (_jsxs("div", { style: { display: "flex", flexDirection: "column", gap: 20, alignItems: "center", width: "100%", maxWidth: 640, margin: "0 auto", fontFamily: "'Open Sans', system-ui, sans-serif" }, children: [_jsxs("div", { style: { display: "flex", justifyContent: "space-between", width: "100%", alignItems: "center" }, children: [_jsxs("div", { style: { color: "#64748B", fontSize: 13, fontWeight: 600 }, children: ["Pregunta ", index + 1, " de ", preguntas.length] }), streak > 1 && (_jsxs("div", { style: { color: "#2563EB", fontWeight: 700, fontSize: 13 }, children: ["Racha x", streak] })), _jsxs("div", { style: { color: "#0F172A", fontWeight: 700, fontSize: 13 }, children: [score, " XP"] })] }), _jsx("div", { style: { width: "100%", height: 6, background: "#E2E8F0", borderRadius: 4, overflow: "hidden" }, children: _jsx("div", { style: { width: `${timerPercent}%`, height: "100%", background: timerColor, transition: "width 1s linear, background 0.5s" } }) }), _jsxs("div", { style: {
+    return (_jsxs("div", { style: { display: "flex", flexDirection: "column", gap: 20, alignItems: "center", width: "100%", maxWidth: 640, margin: "0 auto", fontFamily: "'Open Sans', system-ui, sans-serif" }, children: [_jsxs("div", { style: { display: "flex", justifyContent: "space-between", width: "100%", alignItems: "center" }, children: [_jsxs("div", { style: { color: "#64748B", fontSize: 13, fontWeight: 600 }, children: ["Pregunta ", index + 1, " de ", preguntas.length] }), streak > 1 && (_jsxs("div", { style: { color: "#2563EB", fontWeight: 700, fontSize: 13 }, children: ["Racha x", streak] })), _jsxs("div", { style: { color: "#0F172A", fontWeight: 700, fontSize: 13 }, children: [score, " pts"] })] }), _jsx("div", { style: { width: "100%", height: 6, background: "#E2E8F0", borderRadius: 4, overflow: "hidden" }, children: _jsx("div", { style: { width: `${timerPercent}%`, height: "100%", background: timerColor, transition: "width 1s linear, background 0.5s" } }) }), _jsxs("div", { style: {
                     background: resultado === "correcto" ? "#ECFDF5" : resultado === "error" ? "#FEF2F2" : "#F8FAFC",
                     border: `1.5px solid ${resultado === "correcto" ? "#059669" : resultado === "error" ? "#DC2626" : "#E2E8F0"}`,
                     borderRadius: 14, padding: "32px 28px", textAlign: "center", width: "100%",

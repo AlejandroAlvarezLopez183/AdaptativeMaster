@@ -239,7 +239,7 @@ export function RutaDetalleView({ setActive, rutaId, onSelectLeccion }: RutaDeta
             Total de lecciones
           </span>
           <span style={{ fontSize: 16, color: '#0F172A', fontWeight: 700 }}>
-            {ruta.temario?.length || 0} módulos en el plan
+            {ruta.temario?.length || 0} actividades en el plan
           </span>
         </div>
       </div>
@@ -288,11 +288,11 @@ export function RutaDetalleView({ setActive, rutaId, onSelectLeccion }: RutaDeta
                     <span style={{ fontSize: 11, color: '#64748B', display: 'block', marginTop: 2 }}>
                       {tema.modulo_titulo}{" "}
                       {tema.tipo === 'minijuego'
-                        ? '• 🎮 Minijuego'
+                        ? '· Minijuego'
                         : tema.tipo === 'quiz'
-                        ? '• 📝 Quiz del módulo'
+                        ? '· Quiz del módulo'
                         : tema.tipo === 'boss'
-                        ? '• 🏆 Examen Final'
+                        ? '· Examen Final'
                         : ''}
                     </span>
                   )}
@@ -320,7 +320,7 @@ export function RutaDetalleView({ setActive, rutaId, onSelectLeccion }: RutaDeta
           fontSize: 13.5,
           fontWeight: 600
         }}>
-          ✨ {mensajeExpansion}
+          {mensajeExpansion}
         </div>
       )}
 
@@ -353,7 +353,7 @@ export function RutaDetalleView({ setActive, rutaId, onSelectLeccion }: RutaDeta
           onMouseEnter={e => (e.currentTarget.style.background = '#1E293B')}
           onMouseLeave={e => (e.currentTarget.style.background = '#0F172A')}
         >
-          Continuar con la lección actual
+          {ruta.progreso_porcentaje === 100 ? 'Repasar mapa de la ruta' : 'Continuar con la lección actual'}
         </button>
 
         <button
@@ -477,7 +477,7 @@ export function RutaDetalleView({ setActive, rutaId, onSelectLeccion }: RutaDeta
                   cursor: expandiendo ? 'wait' : 'pointer'
                 }}
               >
-                {expandiendo ? 'Generando módulo...' : '✨ Generar módulo'}
+                {expandiendo ? 'Generando módulo...' : 'Generar módulo'}
               </button>
             </div>
           </div>

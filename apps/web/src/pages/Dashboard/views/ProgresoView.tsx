@@ -57,7 +57,7 @@ export function ProgresoView() {
   const stats = [
     {
       label: "Racha actual",
-      value: `${rachaActual} días`,
+      value: `${rachaActual} ${rachaActual === 1 ? "día" : "días"}`,
       caption: "Constancia de estudio",
       bg: "#FEF3C7",
       iconColor: "#D97706",
@@ -122,7 +122,7 @@ export function ProgresoView() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 12 }}>
           <div>
             <span style={{ fontSize: 12, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 600 }}>
-              Progreso general de la ruta activa
+              Progreso general de tus rutas
             </span>
             <div style={{ fontSize: 14, color: '#0F172A', marginTop: 2 }}>
               Avanza a tu ritmo completando lecciones y evaluaciones

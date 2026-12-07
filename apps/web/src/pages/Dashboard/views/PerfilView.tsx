@@ -10,6 +10,8 @@ export function PerfilView({ user: initialUser, onUpdateUser }: PerfilViewProps)
   const [user, setUser] = useState<UserResponse | null>(initialUser);
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveSuccess, setSaveSuccess] = useState(false);
   const [rachaActual, setRachaActual] = useState<number>(0);
   const [mejorRacha, setMejorRacha] = useState<number>(0);
 
@@ -65,11 +67,23 @@ export function PerfilView({ user: initialUser, onUpdateUser }: PerfilViewProps)
       setUser(updatedUser);
       onUpdateUser?.(updatedUser);
       setIsEditing(false);
-    } catch (error) {
+      setSaveError(null);
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 3000);
+    } catch (error: any) {
       console.error("Error al guardar perfil", error);
+      setSaveError(error?.message || "No se pudieron guardar los cambios del perfil.");
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleCancelEdit = () => {
+    setNivel(user?.nivel || "Intermedio");
+    setInteresesText(Array.isArray(user?.intereses) ? user.intereses.join(", ") : "");
+    setObjetivos(user?.objetivos || "");
+    setSaveError(null);
+    setIsEditing(false);
   };
 
   return (
@@ -115,45 +129,78 @@ export function PerfilView({ user: initialUser, onUpdateUser }: PerfilViewProps)
           </div>
         </div>
 
-        <button 
-          style={{
-            background: isEditing ? "#0F172A" : "#FFFFFF",
-            border: isEditing ? "none" : "1px solid #CBD5E1",
-            color: isEditing ? "#FFFFFF" : "#0F172A",
-            padding: "9px 18px",
-            borderRadius: 8,
-            cursor: loading ? "not-allowed" : "pointer",
-            fontWeight: 600,
-            fontSize: 13,
-            transition: "all 0.15s ease",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 6
-          }}
-          onClick={() => {
-            if (isEditing) {
-              handleSave();
-            } else {
-              setIsEditing(true);
-            }
-          }}
-          disabled={loading}
-          onMouseEnter={e => {
-            if (!isEditing) {
-              e.currentTarget.style.background = '#F8FAFC';
-              e.currentTarget.style.borderColor = '#94A3B8';
-            }
-          }}
-          onMouseLeave={e => {
-            if (!isEditing) {
-              e.currentTarget.style.background = '#FFFFFF';
-              e.currentTarget.style.borderColor = '#CBD5E1';
-            }
-          }}
-        >
-          {loading ? "Guardando..." : isEditing ? "Guardar cambios" : "Editar perfil"}
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          {isEditing && (
+            <button
+              type="button"
+              onClick={handleCancelEdit}
+              disabled={loading}
+              style={{
+                background: "#FFFFFF",
+                border: "1px solid #CBD5E1",
+                color: "#475569",
+                padding: "9px 16px",
+                borderRadius: 8,
+                cursor: loading ? "not-allowed" : "pointer",
+                fontWeight: 600,
+                fontSize: 13,
+              }}
+            >
+              Cancelar
+            </button>
+          )}
+          <button 
+            style={{
+              background: isEditing ? "#0F172A" : "#FFFFFF",
+              border: isEditing ? "none" : "1px solid #CBD5E1",
+              color: isEditing ? "#FFFFFF" : "#0F172A",
+              padding: "9px 18px",
+              borderRadius: 8,
+              cursor: loading ? "not-allowed" : "pointer",
+              fontWeight: 600,
+              fontSize: 13,
+              transition: "all 0.15s ease",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6
+            }}
+            onClick={() => {
+              if (isEditing) {
+                handleSave();
+              } else {
+                setSaveError(null);
+                setIsEditing(true);
+              }
+            }}
+            disabled={loading}
+            onMouseEnter={e => {
+              if (!isEditing) {
+                e.currentTarget.style.background = '#F8FAFC';
+                e.currentTarget.style.borderColor = '#94A3B8';
+              }
+            }}
+            onMouseLeave={e => {
+              if (!isEditing) {
+                e.currentTarget.style.background = '#FFFFFF';
+                e.currentTarget.style.borderColor = '#CBD5E1';
+              }
+            }}
+          >
+            {loading ? "Guardando..." : isEditing ? "Guardar cambios" : "Editar perfil"}
+          </button>
+        </div>
       </div>
+
+      {saveSuccess && (
+        <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', color: '#065F46', padding: '10px 14px', borderRadius: 10, fontSize: 13, fontWeight: 600, marginBottom: 16 }}>
+          Perfil actualizado correctamente.
+        </div>
+      )}
+      {saveError && (
+        <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#DC2626', padding: '10px 14px', borderRadius: 10, fontSize: 13, marginBottom: 16 }}>
+          {saveError}
+        </div>
+      )}
 
       {/* Grid de contenido */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 20 }}>

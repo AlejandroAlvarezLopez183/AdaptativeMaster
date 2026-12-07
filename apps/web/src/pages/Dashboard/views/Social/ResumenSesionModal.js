@@ -6,10 +6,15 @@ import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 export function ResumenSesionModal({ resumen, onClose }) {
     const [copiado, setCopiado] = useState(false);
-    const handleCopiar = () => {
-        navigator.clipboard.writeText(`# Resumen: ${resumen.tema}\n\n${resumen.resumen}`);
-        setCopiado(true);
-        setTimeout(() => setCopiado(false), 2000);
+    const handleCopiar = async () => {
+        try {
+            await navigator.clipboard.writeText(`# Resumen: ${resumen.tema}\n\n${resumen.resumen}`);
+            setCopiado(true);
+            setTimeout(() => setCopiado(false), 2000);
+        }
+        catch {
+            // Clipboard no disponible
+        }
     };
     const handleDescargarMd = () => {
         const slug = resumen.tema

@@ -14,6 +14,7 @@ export function ExamenView({ leccionId, onBack, onComplete }) {
     const [finished, setFinished] = useState(false);
     const [saving, setSaving] = useState(false);
     const [savedXp, setSavedXp] = useState(null);
+    const [saveError, setSaveError] = useState(null);
     const fetchExamen = async () => {
         if (!leccionId) {
             setError("No se seleccionó una lección para evaluar.");
@@ -54,6 +55,30 @@ export function ExamenView({ leccionId, onBack, onComplete }) {
             setScore((s) => s + 1);
         }
     };
+    const guardarResultadoExamen = async (porcentaje) => {
+        if (!leccionId)
+            return;
+        const token = localStorage.getItem("token");
+        if (!token)
+            return;
+        const xpCalculado = Math.max(40, Math.round(porcentaje * (tipo === "boss" ? 1.5 : 0.8)));
+        setSaving(true);
+        setSaveError(null);
+        try {
+            const resp = await progresoClient.completarLeccion(leccionId, token, {
+                puntaje: porcentaje,
+                xp: xpCalculado,
+            });
+            setSavedXp(typeof resp?.xp_ganado === "number" ? resp.xp_ganado : xpCalculado);
+        }
+        catch (err) {
+            console.error("Error guardando resultado del examen", err);
+            setSaveError(err?.message || "No se pudo guardar el resultado en el servidor.");
+        }
+        finally {
+            setSaving(false);
+        }
+    };
     const handleNext = async () => {
         if (currentQuestion < questions.length - 1) {
             setCurrentQuestion((c) => c + 1);
@@ -65,24 +90,7 @@ export function ExamenView({ leccionId, onBack, onComplete }) {
         const porcentaje = questions.length > 0 ? Math.round((score / questions.length) * 100) : 0;
         const aprobado = porcentaje >= 60;
         if (aprobado && leccionId) {
-            const token = localStorage.getItem("token");
-            if (token) {
-                const xpCalculado = Math.max(40, Math.round(porcentaje * (tipo === "boss" ? 1.5 : 0.8)));
-                setSaving(true);
-                try {
-                    await progresoClient.completarLeccion(leccionId, token, {
-                        puntaje: porcentaje,
-                        xp: xpCalculado,
-                    });
-                    setSavedXp(xpCalculado);
-                }
-                catch (err) {
-                    console.error("Error guardando resultado del examen", err);
-                }
-                finally {
-                    setSaving(false);
-                }
-            }
+            await guardarResultadoExamen(porcentaje);
         }
     };
     const handleRetry = () => {
@@ -92,6 +100,7 @@ export function ExamenView({ leccionId, onBack, onComplete }) {
         setScore(0);
         setFinished(false);
         setSavedXp(null);
+        setSaveError(null);
     };
     if (loading) {
         return (_jsxs("div", { className: "animate-fade-in", style: {
@@ -175,11 +184,22 @@ export function ExamenView({ leccionId, onBack, onComplete }) {
                             alignItems: "center",
                             justifyContent: "center",
                             marginBottom: 16,
-                        }, children: aprobado ? (_jsx("svg", { width: "28", height: "28", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.5", strokeLinecap: "round", strokeLinejoin: "round", children: _jsx("polyline", { points: "20 6 9 17 4 12" }) })) : (_jsxs("svg", { width: "28", height: "28", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.5", strokeLinecap: "round", strokeLinejoin: "round", children: [_jsx("line", { x1: "18", y1: "6", x2: "6", y2: "18" }), _jsx("line", { x1: "6", y1: "6", x2: "18", y2: "18" })] })) }), _jsx("h1", { style: { fontSize: 24, margin: "0 0 8px", color: "#0F172A", fontWeight: 700 }, children: aprobado ? "¡Evaluación aprobada!" : "Aún no alcanzas el mínimo" }), _jsxs("p", { style: { fontSize: 15, color: "#64748B", margin: "0 0 12px" }, children: ["Obtuviste ", _jsxs("strong", { style: { color: "#0F172A" }, children: [score, " de ", questions.length] }), " aciertos (", porcentaje, "%)."] }), aprobado ? (_jsx("p", { style: { fontSize: 13.5, color: "#059669", fontWeight: 600, margin: "0 0 28px" }, children: saving
+                        }, children: aprobado ? (_jsx("svg", { width: "28", height: "28", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.5", strokeLinecap: "round", strokeLinejoin: "round", children: _jsx("polyline", { points: "20 6 9 17 4 12" }) })) : (_jsxs("svg", { width: "28", height: "28", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.5", strokeLinecap: "round", strokeLinejoin: "round", children: [_jsx("line", { x1: "18", y1: "6", x2: "6", y2: "18" }), _jsx("line", { x1: "6", y1: "6", x2: "18", y2: "18" })] })) }), _jsx("h1", { style: { fontSize: 24, margin: "0 0 8px", color: "#0F172A", fontWeight: 700 }, children: aprobado ? "¡Evaluación aprobada!" : "Aún no alcanzas el mínimo" }), _jsxs("p", { style: { fontSize: 15, color: "#64748B", margin: "0 0 12px" }, children: ["Obtuviste ", _jsxs("strong", { style: { color: "#0F172A" }, children: [score, " de ", questions.length] }), " aciertos (", porcentaje, "%)."] }), aprobado ? (_jsx("p", { style: { fontSize: 13.5, color: saveError ? "#DC2626" : "#059669", fontWeight: 600, margin: "0 0 28px" }, children: saving
                             ? "Guardando tu progreso..."
-                            : savedXp
-                                ? `+${savedXp} XP registrados en tu progreso`
-                                : "Progreso actualizado en tu ruta" })) : (_jsx("p", { style: { fontSize: 13.5, color: "#64748B", margin: "0 0 28px" }, children: "Necesitas al menos 60% para marcar este nodo como completado." })), _jsxs("div", { style: { display: "flex", gap: 12, justifyContent: "center" }, children: [!aprobado && (_jsx("button", { onClick: handleRetry, style: {
+                            : saveError
+                                ? saveError
+                                : savedXp !== null
+                                    ? `+${savedXp} XP registrados en tu progreso`
+                                    : "Progreso actualizado en tu ruta" })) : (_jsx("p", { style: { fontSize: 13.5, color: "#64748B", margin: "0 0 28px" }, children: "Necesitas al menos 60% para marcar este nodo como completado." })), _jsxs("div", { style: { display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }, children: [aprobado && saveError && (_jsx("button", { onClick: () => guardarResultadoExamen(porcentaje), disabled: saving, style: {
+                                    background: "#2563EB",
+                                    color: "#FFFFFF",
+                                    border: "none",
+                                    padding: "11px 20px",
+                                    borderRadius: 8,
+                                    fontSize: 14,
+                                    fontWeight: 600,
+                                    cursor: saving ? "wait" : "pointer",
+                                }, children: "Reintentar guardado" })), !aprobado && (_jsx("button", { onClick: handleRetry, style: {
                                     background: "#2563EB",
                                     color: "#FFFFFF",
                                     border: "none",

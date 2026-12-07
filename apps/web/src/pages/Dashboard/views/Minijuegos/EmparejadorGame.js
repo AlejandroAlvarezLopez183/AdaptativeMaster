@@ -9,10 +9,19 @@ export function EmparejadorGame({ datos, onComplete }) {
         const defs = pares.map((p, i) => ({
             id: `d${i}`, text: p.definicion, type: 'definition', pairId: `p${i}`, isMatched: false
         }));
+        // Fisher-Yates shuffle sobre definiciones (evitando que queden en el mismo orden exacto)
+        for (let i = defs.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [defs[i], defs[j]] = [defs[j], defs[i]];
+        }
+        if (defs.length > 1 && defs.every((d, idx) => d.pairId === `p${idx}`)) {
+            [defs[0], defs[1]] = [defs[1], defs[0]];
+        }
         return [...terms, ...defs];
     });
     const [selectedTerm, setSelectedTerm] = useState(null);
     const [selectedDef, setSelectedDef] = useState(null);
+    const [checkingError, setCheckingError] = useState(false);
     const [combo, setCombo] = useState(0);
     const [score, setScore] = useState(0);
     const [timeLeft, setTimeLeft] = useState(60);
@@ -43,7 +52,13 @@ export function EmparejadorGame({ datos, onComplete }) {
         }
         else {
             setCombo(0);
-            setTimeout(() => { setSelectedTerm(null); setSelectedDef(null); }, 600);
+            setCheckingError(true);
+            const t = setTimeout(() => {
+                setSelectedTerm(null);
+                setSelectedDef(null);
+                setCheckingError(false);
+            }, 600);
+            return () => clearTimeout(t);
         }
     }, [selectedTerm, selectedDef]);
     // Victory check
@@ -54,7 +69,7 @@ export function EmparejadorGame({ datos, onComplete }) {
         }
     }, [cards]);
     const handleClick = (card) => {
-        if (card.isMatched || finished)
+        if (card.isMatched || finished || checkingError)
             return;
         if (card.type === 'term')
             setSelectedTerm(card.id === selectedTerm?.id ? null : card);
@@ -63,7 +78,7 @@ export function EmparejadorGame({ datos, onComplete }) {
     };
     const terms = cards.filter(c => c.type === 'term');
     const defs = cards.filter(c => c.type === 'definition');
-    return (_jsxs("div", { style: { display: "flex", flexDirection: "column", gap: 20, width: "100%", fontFamily: "'Open Sans', system-ui, sans-serif" }, children: [_jsxs("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #F1F5F9", paddingBottom: 16 }, children: [_jsxs("div", { style: { display: "flex", alignItems: "center", gap: 8 }, children: [_jsx("span", { style: { fontSize: 13, color: "#64748B", fontWeight: 600 }, children: "Racha:" }), _jsxs("span", { style: { color: combo > 1 ? "#2563EB" : "#64748B", fontWeight: 700, fontSize: 14 }, children: ["x", combo] })] }), _jsxs("div", { style: { color: "#0F172A", fontWeight: 700, fontSize: 14 }, children: [score, " XP"] }), _jsx("div", { style: {
+    return (_jsxs("div", { style: { display: "flex", flexDirection: "column", gap: 20, width: "100%", fontFamily: "'Open Sans', system-ui, sans-serif" }, children: [_jsxs("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #F1F5F9", paddingBottom: 16 }, children: [_jsxs("div", { style: { display: "flex", alignItems: "center", gap: 8 }, children: [_jsx("span", { style: { fontSize: 13, color: "#64748B", fontWeight: 600 }, children: "Racha:" }), _jsxs("span", { style: { color: combo > 1 ? "#2563EB" : "#64748B", fontWeight: 700, fontSize: 14 }, children: ["x", combo] })] }), _jsxs("div", { style: { color: "#0F172A", fontWeight: 700, fontSize: 14 }, children: [score, " pts"] }), _jsx("div", { style: {
                             background: timeLeft <= 10 ? "#FEF2F2" : "#F8FAFC",
                             border: `1px solid ${timeLeft <= 10 ? "#FECACA" : "#E2E8F0"}`,
                             padding: "4px 14px", borderRadius: 20, display: "flex", alignItems: "center", gap: 6

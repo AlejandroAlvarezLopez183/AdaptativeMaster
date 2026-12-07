@@ -26,6 +26,8 @@ export function LeccionContenidoView({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [cambiandoVideo, setCambiandoVideo] = useState(false);
   const [videoNotice, setVideoNotice] = useState<string | null>(null);
+  const [completing, setCompleting] = useState(false);
+  const [completeError, setCompleteError] = useState<string | null>(null);
 
   const handleCambiarVideo = async () => {
     if (!leccionId || cambiandoVideo) return;
@@ -246,7 +248,7 @@ export function LeccionContenidoView({
             Lección teórica
           </span>
           <span style={{ fontSize: 13, color: '#64748B', fontWeight: 500 }}>
-            Módulo {lesson.orden} · Nivel: {lesson.dificultad}
+            Módulo {lesson.contenido?.modulo_numero ?? 1} · Nivel: {lesson.dificultad}
           </span>
         </div>
         
@@ -260,7 +262,7 @@ export function LeccionContenidoView({
         <div style={{ display: 'flex', gap: 20, color: '#64748B', fontSize: 13 }}>
           <span>Duración estimada: 15 min</span>
           <span>·</span>
-          <span>Recompensa: +20 XP</span>
+          <span>Recompensa: +50 XP</span>
         </div>
       </div>
 
@@ -498,8 +500,10 @@ export function LeccionContenidoView({
               Recursos de lectura recomendados
             </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {lesson.contenido.recursos_extra.map((rec: any, idx: number) => (
-                <a key={idx} href={rec.url} target="_blank" rel="noreferrer" style={{
+              {lesson.contenido.recursos_extra
+                .filter((rec: any) => typeof rec?.url === 'string' && /^https?:\/\//i.test(rec.url.trim()))
+                .map((rec: any, idx: number) => (
+                <a key={idx} href={rec.url.trim()} target="_blank" rel="noopener noreferrer" style={{
                   display: 'flex', alignItems: 'center', gap: 14, padding: '12px 16px',
                   background: '#F8FAFC', borderRadius: 8, textDecoration: 'none',
                   border: '1px solid #E2E8F0', transition: 'all 0.15s ease'
@@ -525,6 +529,12 @@ export function LeccionContenidoView({
         )}
 
       </div>
+
+      {completeError && (
+        <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#DC2626', padding: '10px 14px', borderRadius: 10, fontSize: 13, marginBottom: 14 }}>
+          {completeError}
+        </div>
+      )}
 
       {/* Botones de acción */}
       <div style={{ 
@@ -559,33 +569,38 @@ export function LeccionContenidoView({
           Consultar dudas con Tutor IA
         </button>
 
-        <button style={{
-          background: '#0F172A',
+        <button
+        disabled={completing}
+        style={{
+          background: completing ? '#94A3B8' : '#0F172A',
           color: '#FFFFFF',
           border: 'none',
           borderRadius: 8,
           padding: '12px 20px',
           fontSize: 14,
           fontWeight: 600,
-          cursor: 'pointer',
+          cursor: completing ? 'wait' : 'pointer',
           transition: 'all 0.15s ease'
         }}
-        onMouseEnter={e => (e.currentTarget.style.background = '#1E293B')}
-        onMouseLeave={e => (e.currentTarget.style.background = '#0F172A')}
+        onMouseEnter={e => { if (!completing) e.currentTarget.style.background = '#1E293B'; }}
+        onMouseLeave={e => { if (!completing) e.currentTarget.style.background = '#0F172A'; }}
         onClick={async () => {
-          if (!leccionId) return;
+          if (!leccionId || completing) return;
           const token = localStorage.getItem('token');
           if (!token) return;
+          setCompleting(true);
+          setCompleteError(null);
           try {
             await progresoClient.completarLeccion(leccionId, token);
             onComplete();
-          } catch (error) {
+          } catch (error: any) {
             console.error("Error completando la lección:", error);
-            onComplete();
+            setCompleteError(error?.message || "No se pudo guardar tu progreso. Intenta de nuevo.");
+            setCompleting(false);
           }
         }}
         >
-          Marcar lección como completada
+          {completing ? 'Guardando progreso...' : 'Marcar lección como completada'}
         </button>
       </div>
 

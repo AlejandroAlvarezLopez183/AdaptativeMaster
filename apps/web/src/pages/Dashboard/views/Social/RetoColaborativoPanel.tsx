@@ -23,6 +23,7 @@ interface RetoColaborativoPanelProps {
   respondieronCount: number;
   totalParticipantes: number;
   currentUserId?: string;
+  puedeAvanzarDuelo?: boolean;
   onCambiarModo: (modo: "equipo" | "duelo") => void;
   onGenerarReto: () => void;
   onResponder: (idx: number) => void;
@@ -156,6 +157,7 @@ export function RetoColaborativoPanel({
   respondieronCount,
   totalParticipantes,
   currentUserId,
+  puedeAvanzarDuelo = true,
   onCambiarModo,
   onGenerarReto,
   onResponder,
@@ -350,6 +352,7 @@ export function RetoColaborativoPanel({
   }
 
   const retoActual = retos[indiceReto];
+  if (!retoActual) return null;
   const progressPct = ((indiceReto + 1) / retos.length) * 100;
 
   return (
@@ -561,26 +564,32 @@ export function RetoColaborativoPanel({
             />
           )}
 
-          <button
-            onClick={onSiguiente}
-            style={{
-              alignSelf: "flex-start",
-              background: "#2563EB",
-              color: "#FFFFFF",
-              border: "none",
-              borderRadius: 8,
-              padding: "10px 20px",
-              fontSize: 13,
-              fontWeight: 600,
-              cursor: "pointer",
-            }}
-          >
-            {indiceReto < retos.length - 1
-              ? "Siguiente pregunta →"
-              : modoReto === "duelo"
-              ? "Ver podio final →"
-              : "Ver resumen del equipo →"}
-          </button>
+          {modoReto === "duelo" && !puedeAvanzarDuelo ? (
+            <div style={{ fontSize: 12.5, color: "#64748B", fontWeight: 600 }}>
+              Esperando a que el anfitrión avance a la siguiente pregunta...
+            </div>
+          ) : (
+            <button
+              onClick={onSiguiente}
+              style={{
+                alignSelf: "flex-start",
+                background: "#2563EB",
+                color: "#FFFFFF",
+                border: "none",
+                borderRadius: 8,
+                padding: "10px 20px",
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              {indiceReto < retos.length - 1
+                ? "Siguiente pregunta →"
+                : modoReto === "duelo"
+                ? "Ver podio final →"
+                : "Ver resumen del equipo →"}
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -102,11 +102,15 @@ async def eliminar_participante(
     sesion_id: UUID,
     usuario_id: UUID
 ) -> None:
-    """Elimina definitivamente la membresía del usuario en la sala."""
-    participante = await obtener_participante(db, sesion_id, usuario_id)
-    if participante:
-        await db.delete(participante)
-        await db.commit()
+    """Elimina definitivamente la membresía del usuario en la sala (atómico, sin SAWarning)."""
+    from sqlalchemy import delete
+    await db.execute(
+        delete(ParticipantesSesion).where(
+            ParticipantesSesion.sesion_id == sesion_id,
+            ParticipantesSesion.usuario_id == usuario_id,
+        )
+    )
+    await db.commit()
 
 async def listar_participantes(
     db: AsyncSession, 

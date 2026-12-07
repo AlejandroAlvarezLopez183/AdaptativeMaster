@@ -1,6 +1,19 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useState } from 'react';
 import { auth } from '@adaptativemaster/shared';
+function Toggle({ label, desc, checked, onChange }) {
+    return (_jsxs("div", { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, padding: '16px 0', borderBottom: '1px solid #F1F5F9' }, children: [_jsxs("div", { children: [_jsx("div", { style: { color: '#0F172A', fontSize: '14px', fontWeight: 600 }, children: label }), _jsx("div", { style: { color: '#64748B', fontSize: '13px', marginTop: '2px' }, children: desc })] }), _jsx("button", { type: "button", role: "switch", "aria-checked": checked, onClick: () => onChange(!checked), style: {
+                    width: '44px', height: '24px', borderRadius: '12px', border: 'none', padding: 0,
+                    background: checked ? '#2563EB' : '#CBD5E1',
+                    cursor: 'pointer', position: 'relative', transition: 'background 0.2s ease',
+                    flexShrink: 0
+                }, children: _jsx("span", { style: {
+                        width: '20px', height: '20px', borderRadius: '50%', background: '#FFFFFF',
+                        position: 'absolute', top: '2px', left: checked ? '22px' : '2px',
+                        transition: 'left 0.2s ease', boxShadow: '0 1px 2px rgba(0,0,0,0.2)',
+                        display: 'block'
+                    } }) })] }));
+}
 export function ConfigNotificaciones({ user, onBack, onUpdateUser }) {
     const prefs = user?.preferencias || {};
     const [emailAlerts, setEmailAlerts] = useState(prefs.emailAlerts ?? true);
@@ -36,16 +49,6 @@ export function ConfigNotificaciones({ user, onBack, onUpdateUser }) {
             setLoading(false);
         }
     };
-    const Toggle = ({ label, desc, checked, onChange }) => (_jsxs("div", { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 0', borderBottom: '1px solid #F1F5F9' }, children: [_jsxs("div", { children: [_jsx("div", { style: { color: '#0F172A', fontSize: '14px', fontWeight: 600 }, children: label }), _jsx("div", { style: { color: '#64748B', fontSize: '13px', marginTop: '2px' }, children: desc })] }), _jsx("div", { onClick: () => onChange(!checked), style: {
-                    width: '44px', height: '24px', borderRadius: '12px',
-                    background: checked ? '#2563EB' : '#CBD5E1',
-                    cursor: 'pointer', position: 'relative', transition: 'background 0.2s ease',
-                    flexShrink: 0
-                }, children: _jsx("div", { style: {
-                        width: '20px', height: '20px', borderRadius: '50%', background: '#FFFFFF',
-                        position: 'absolute', top: '2px', left: checked ? '22px' : '2px',
-                        transition: 'left 0.2s ease', boxShadow: '0 1px 2px rgba(0,0,0,0.2)'
-                    } }) })] }));
     return (_jsxs("div", { className: "animate-fade-in", style: { display: 'flex', flexDirection: 'column', gap: '20px' }, children: [_jsx("button", { onClick: onBack, style: {
                     background: 'transparent', border: 'none', color: '#64748B', cursor: 'pointer',
                     display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', padding: 0,

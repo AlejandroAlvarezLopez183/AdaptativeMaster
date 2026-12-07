@@ -26,20 +26,22 @@ export function SocialView({ user }) {
         setLoading(true);
         setErrorMsg("");
         try {
-            const [busquedaData, salasData, misSesionesData] = await Promise.all([
-                sesionesClient.buscarCompaneros(token).catch(() => null),
-                sesionesClient.listarSalas(token).catch(() => []),
-                sesionesClient.listarMisSesiones(token).catch(() => []),
+            const [busqRes, salasRes, misRes] = await Promise.allSettled([
+                sesionesClient.buscarCompaneros(token),
+                sesionesClient.listarSalas(token),
+                sesionesClient.listarMisSesiones(token),
             ]);
-            if (busquedaData)
-                setMatchmaking(busquedaData);
-            if (salasData)
-                setSalasPublicas(salasData);
-            if (misSesionesData)
-                setMisSesiones(misSesionesData);
-        }
-        catch {
-            setErrorMsg("No se pudieron cargar los datos de estudio colaborativo.");
+            if (busqRes.status === "fulfilled")
+                setMatchmaking(busqRes.value);
+            if (salasRes.status === "fulfilled")
+                setSalasPublicas(salasRes.value);
+            if (misRes.status === "fulfilled")
+                setMisSesiones(misRes.value);
+            if (busqRes.status === "rejected" &&
+                salasRes.status === "rejected" &&
+                misRes.status === "rejected") {
+                setErrorMsg("No se pudieron cargar los datos de estudio colaborativo. Revisa tu conexión.");
+            }
         }
         finally {
             setLoading(false);
@@ -93,9 +95,11 @@ export function SocialView({ user }) {
             const nuevaSala = await sesionesClient.crearSala(token, tema);
             setSalaNotice("");
             abrirSala(nuevaSala);
+            return true;
         }
         catch (err) {
             setErrorMsg(err.message || "Error al crear la sala de estudio.");
+            return false;
         }
         finally {
             setCreandoSala(false);
@@ -109,9 +113,11 @@ export function SocialView({ user }) {
             const sala = await sesionesClient.unirsePorCodigo(token, codigo);
             setSalaNotice("");
             abrirSala(sala);
+            return true;
         }
         catch (err) {
             setErrorMsg(err.message || "No se pudo acceder a la sala con ese código.");
+            return false;
         }
         finally {
             setUniendoseSala(false);

@@ -7,9 +7,10 @@ interface AprendizajeViewProps {
 }
 
 export function AprendizajeView({ setActive, onSelectRuta }: AprendizajeViewProps) {
-  const [tab, setTab] = useState<"en_curso" | "completado" | "guardado">("en_curso");
+  const [tab, setTab] = useState<"en_curso" | "completado">("en_curso");
   const [rutas, setRutas] = useState<RutasResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   // Estados para eliminación de ruta
   const [rutaAEliminar, setRutaAEliminar] = useState<any | null>(null);
@@ -20,15 +21,19 @@ export function AprendizajeView({ setActive, onSelectRuta }: AprendizajeViewProp
   useEffect(() => {
     const fetchRutas = async () => {
       const token = localStorage.getItem('token');
-      if (token) {
-        try {
-          const data = await iaClient.getRutas(token);
-          setRutas(data);
-        } catch (error) {
-          console.error("Error fetching rutas", error);
-        } finally {
-          setLoading(false);
-        }
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+      try {
+        setFetchError(null);
+        const data = await iaClient.getRutas(token);
+        setRutas(data);
+      } catch (error: any) {
+        console.error("Error fetching rutas", error);
+        setFetchError(error?.message || "No se pudieron cargar tus rutas de aprendizaje.");
+      } finally {
+        setLoading(false);
       }
     };
     fetchRutas();
@@ -68,7 +73,6 @@ export function AprendizajeView({ setActive, onSelectRuta }: AprendizajeViewProp
   const tabs = [
     { id: "en_curso", label: "En curso" },
     { id: "completado", label: "Completadas" },
-    { id: "guardado", label: "Guardadas" },
   ] as const;
 
   const rutasA_Mostrar = rutas?.[tab] || [];
@@ -144,6 +148,12 @@ export function AprendizajeView({ setActive, onSelectRuta }: AprendizajeViewProp
           </button>
         ))}
       </div>
+
+      {fetchError && (
+        <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#DC2626', padding: '12px 16px', borderRadius: 10, marginBottom: 16, fontSize: 13.5 }}>
+          {fetchError}
+        </div>
+      )}
 
       {loading ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 20 }}>

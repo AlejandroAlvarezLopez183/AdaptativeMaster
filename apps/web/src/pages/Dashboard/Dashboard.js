@@ -280,15 +280,16 @@ export default function Dashboard() {
                             setMobileMenuOpen(false);
                             goToView(id);
                         }, user: user, onLogout: handleLogout }) }) })) : null, _jsxs("div", { style: { flex: 1, display: "flex", flexDirection: "column", height: "100%", overflow: "hidden", minWidth: 0 }, children: [_jsxs("header", { style: {
-                            height: 56,
+                            minHeight: 56,
                             background: "#FFFFFF",
                             borderBottom: "1px solid #E2E8F0",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "space-between",
-                            padding: isMobile ? "0 16px" : "0 32px",
+                            padding: isMobile ? "10px 16px" : "8px 32px",
                             flexShrink: 0,
                             gap: 12,
+                            flexWrap: "wrap",
                         }, children: [_jsxs("div", { style: { display: "flex", alignItems: "center", gap: 10, minWidth: 0 }, children: [isMobile && (_jsx("button", { type: "button", onClick: () => setMobileMenuOpen(true), "aria-label": "Abrir men\u00FA de navegaci\u00F3n", style: {
                                             background: "#F8FAFC",
                                             border: "1px solid #CBD5E1",
@@ -322,7 +323,7 @@ export default function Dashboard() {
                                         border: "1px solid #A7F3D0",
                                         padding: "4px 10px",
                                         borderRadius: 16
-                                    }, children: [_jsx("span", { style: { width: 6, height: 6, borderRadius: "50%", background: "#10B981" } }), "Sesi\u00F3n activa"] }) })] }), _jsx("main", { ref: mainRef, style: { flex: 1, padding: isMobile ? "18px 16px" : "32px 40px", overflowY: "auto", background: "#F8FAFC" }, children: _jsx("div", { className: viewAnimClass, style: { minHeight: "100%" }, children: active === "ayuda" ? (_jsx(AyudaView, {})) : active === "config" ? (_jsx(ConfigView, { onLogout: handleLogout, user: user, onUpdateUser: setUser })) : active === "perfil" ? (_jsx(PerfilView, { user: user, onUpdateUser: setUser })) : active === "progreso" ? (_jsx(ProgresoView, {})) : active === "social" ? (_jsx(SocialView, { user: user })) : active === "leccion_duolingo" ? (_jsx(LeccionDuolingoView, { rutaId: selectedRutaId, leccionId: selectedLeccionId, onGoBack: () => goToView("ruta_detalle"), onOpenLesson: (id) => {
+                                    }, children: [_jsx("span", { style: { width: 6, height: 6, borderRadius: "50%", background: "#10B981" } }), "Sesi\u00F3n activa"] }) })] }), _jsx("main", { ref: mainRef, style: { flex: 1, padding: isMobile ? "18px 16px" : "32px 40px", overflowY: "auto", overflowX: "hidden", background: "#F8FAFC" }, children: _jsx("div", { className: viewAnimClass, style: { minHeight: "100%" }, children: active === "ayuda" ? (_jsx(AyudaView, {})) : active === "config" ? (_jsx(ConfigView, { onLogout: handleLogout, user: user, onUpdateUser: setUser })) : active === "perfil" ? (_jsx(PerfilView, { user: user, onUpdateUser: setUser })) : active === "progreso" ? (_jsx(ProgresoView, {})) : active === "social" ? (_jsx(SocialView, { user: user })) : active === "leccion_duolingo" ? (_jsx(LeccionDuolingoView, { rutaId: selectedRutaId, leccionId: selectedLeccionId, onGoBack: () => goToView("ruta_detalle"), onOpenLesson: (id) => {
                                     handleSelectLeccion(id);
                                     goToView("leccion_contenido", { leccionId: id });
                                 }, onOpenQuiz: (id) => {

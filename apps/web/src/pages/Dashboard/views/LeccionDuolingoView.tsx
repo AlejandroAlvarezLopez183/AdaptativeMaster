@@ -220,7 +220,7 @@ function LessonNode({
         {tooltip && (
           <div style={{
             position: "absolute",
-            bottom: size + 10,
+            ...(offset < 0 ? { top: size + 12 } : { bottom: size + 10 }),
             left: "50%",
             transform: "translateX(-50%)",
             background: "#FFFFFF",
@@ -271,7 +271,7 @@ function LessonNode({
             transform: "translateX(-50%)", zIndex: 10, whiteSpace: "nowrap",
           }}>
             <button style={{
-              background: chapterColor, color: "#0F2A2E", border: "none",
+              background: chapterColor, color: "#FFFFFF", border: "none",
               borderRadius: 10, padding: "9px 16px", fontFamily: "Inter, sans-serif",
               fontSize: 13, fontWeight: 700, cursor: "pointer",
               boxShadow: `0 4px 20px ${chapterColor}40`, letterSpacing: "0.01em", transition: "opacity 0.15s",
@@ -510,8 +510,9 @@ export function LeccionDuolingoView({ rutaId, leccionId, onGoBack, onOpenLesson,
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '100px 0', color: '#E8B94A' }}>
-        <p>Cargando ruta...</p>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '100px 0', color: '#64748B', gap: 12 }}>
+        <div style={{ width: 36, height: 36, border: '3px solid #E2E8F0', borderTopColor: '#2563EB', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+        <p style={{ margin: 0, fontSize: 14, fontWeight: 500 }}>Cargando mapa de lecciones...</p>
       </div>
     );
   }
@@ -648,7 +649,7 @@ export function LeccionDuolingoView({ rutaId, leccionId, onGoBack, onOpenLesson,
                   {nodes}
                 </div>
                 {ci < chapters.length - 1 && (
-                  <div style={{ height: 3, width: 40, background: "rgba(245,243,238,0.06)", borderRadius: 4, margin: "0" }} />
+                  <div style={{ height: 3, width: 40, background: "#E2E8F0", borderRadius: 4, margin: "0" }} />
                 )}
               </div>
             );

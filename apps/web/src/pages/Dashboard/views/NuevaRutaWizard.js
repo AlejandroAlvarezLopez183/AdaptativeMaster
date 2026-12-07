@@ -302,7 +302,7 @@ export function NuevaRutaWizard({ onComplete, onCancel }) {
                     display: 'flex',
                     flexDirection: 'column',
                     gap: 24
-                }, children: [_jsxs("div", { style: { textAlign: 'center' }, children: [_jsx("h1", { style: { fontSize: 24, fontWeight: 700, color: '#0F172A', margin: '0 0 8px' }, children: "\u00BFCu\u00E1nto tiempo tienes al d\u00EDa?" }), _jsx("p", { style: { color: '#64748B', fontSize: 14, margin: 0 }, children: "Ajustaremos la longitud de las sesiones de estudio." })] }), _jsx("div", { style: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }, children: [
+                }, children: [_jsxs("div", { style: { textAlign: 'center' }, children: [_jsx("h1", { style: { fontSize: 24, fontWeight: 700, color: '#0F172A', margin: '0 0 8px' }, children: "\u00BFCu\u00E1nto tiempo tienes al d\u00EDa?" }), _jsx("p", { style: { color: '#64748B', fontSize: 14, margin: 0 }, children: "Ajustaremos la longitud de las sesiones de estudio." })] }), _jsx("div", { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 14 }, children: [
                             { id: '15m', title: '15 minutos', desc: 'Rápido y diario' },
                             { id: '30m', title: '30 minutos', desc: 'Ritmo recomendado' },
                             { id: '1h', title: '1 hora', desc: 'Sesión intensiva' }
@@ -392,7 +392,7 @@ export function NuevaRutaWizard({ onComplete, onCancel }) {
                     display: 'flex',
                     flexDirection: 'column',
                     gap: 24
-                }, children: [_jsxs("div", { style: { textAlign: 'center' }, children: [_jsx("h1", { style: { fontSize: 24, fontWeight: 700, color: '#0F172A', margin: '0 0 8px' }, children: "\u00BFQu\u00E9 estilo de comunicaci\u00F3n prefieres en el Tutor IA?" }), _jsx("p", { style: { color: '#64748B', fontSize: 14, margin: 0 }, children: "Define c\u00F3mo responder\u00E1 el asistente cuando tengas dudas." })] }), _jsx("div", { style: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }, children: [
+                }, children: [_jsxs("div", { style: { textAlign: 'center' }, children: [_jsx("h1", { style: { fontSize: 24, fontWeight: 700, color: '#0F172A', margin: '0 0 8px' }, children: "\u00BFQu\u00E9 estilo de comunicaci\u00F3n prefieres en el Tutor IA?" }), _jsx("p", { style: { color: '#64748B', fontSize: 14, margin: 0 }, children: "Define c\u00F3mo responder\u00E1 el asistente cuando tengas dudas." })] }), _jsx("div", { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 14 }, children: [
                             { id: 'amigable', title: 'Cercano', desc: 'Tono amigable y motivador' },
                             { id: 'directo', title: 'Directo', desc: 'Respuestas claras y al grano' },
                             { id: 'academico', title: 'Académico', desc: 'Formal y riguroso' }
@@ -438,7 +438,7 @@ export function NuevaRutaWizard({ onComplete, onCancel }) {
                                             ? 'Estructurando los módulos y secuenciando las lecciones...'
                                             : elapsedSec < 28
                                                 ? 'Integrando minijuegos, quizzes y evaluación final...'
-                                                : 'Finalizando el temario con la IA gratuita. Gracias por tu paciencia...' }), _jsx("div", { style: { width: '100%', height: 6, background: '#E2E8F0', borderRadius: 4, overflow: 'hidden', marginBottom: 8 }, children: _jsx("div", { style: {
+                                                : 'Finalizando los últimos detalles de tu temario. Gracias por tu paciencia...' }), _jsx("div", { style: { width: '100%', height: 6, background: '#E2E8F0', borderRadius: 4, overflow: 'hidden', marginBottom: 8 }, children: _jsx("div", { style: {
                                             width: `${Math.min(92, 18 + elapsedSec * 2.5)}%`,
                                             height: '100%',
                                             background: '#2563EB',

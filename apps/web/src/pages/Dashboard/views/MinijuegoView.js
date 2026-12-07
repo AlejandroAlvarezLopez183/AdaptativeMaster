@@ -14,8 +14,12 @@ function hasValidDatos(tipo, data) {
         return Array.isArray(data.preguntas) && data.preguntas.length >= 2;
     if (tipo === "RELLENAR")
         return Array.isArray(data.ejercicios) && data.ejercicios.length >= 2;
-    if (tipo === "ORDENAR")
-        return Array.isArray(data.fragmentos) && data.fragmentos.length >= 3;
+    if (tipo === "ORDENAR") {
+        return (Array.isArray(data.fragmentos) &&
+            data.fragmentos.length >= 3 &&
+            Array.isArray(data.orden_correcto) &&
+            data.orden_correcto.length === data.fragmentos.length);
+    }
     return false;
 }
 const TIPO_META = {
@@ -68,6 +72,9 @@ export function MinijuegoView({ leccionId, onBack, onComplete, tipoMinijuego, da
     const [gameStarted, setGameStarted] = useState(false);
     const [finalScore, setFinalScore] = useState(null);
     const [victory, setVictory] = useState(false);
+    const [savingProgress, setSavingProgress] = useState(false);
+    const [savedXp, setSavedXp] = useState(null);
+    const [saveError, setSaveError] = useState(null);
     const cargarMinijuegoIA = async () => {
         if (!leccionId) {
             setDatos(DEMO_DATA[initialTipo]);
@@ -85,7 +92,12 @@ export function MinijuegoView({ leccionId, onBack, onComplete, tipoMinijuego, da
         try {
             const res = await iaClient.generarMinijuegoLeccion(leccionId, token);
             const tipoRes = res.tipo_minijuego || initialTipo;
-            setTipo(TIPO_META[tipoRes] ? tipoRes : initialTipo);
+            const tipoFinal = TIPO_META[tipoRes] ? tipoRes : initialTipo;
+            if (!hasValidDatos(tipoFinal, res.datos_minijuego)) {
+                setErrorDatos("Los ejercicios generados no tienen un formato válido. Intenta generar nuevamente.");
+                return;
+            }
+            setTipo(tipoFinal);
             setDatos(res.datos_minijuego);
             if (res.titulo)
                 setTituloActivo(res.titulo);
@@ -107,9 +119,40 @@ export function MinijuegoView({ leccionId, onBack, onComplete, tipoMinijuego, da
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [leccionId]);
     const meta = TIPO_META[tipo] || TIPO_META.EMPAREJAR;
+    const guardarProgresoVictoria = async (score) => {
+        if (!leccionId)
+            return;
+        const token = localStorage.getItem("token");
+        if (!token)
+            return;
+        const xpReal = Math.max(25, Math.min(300, score));
+        const puntajeReal = Math.max(60, Math.min(100, Math.round((score / 300) * 100)));
+        setSavingProgress(true);
+        setSaveError(null);
+        try {
+            const resp = await progresoClient.completarLeccion(leccionId, token, {
+                puntaje: puntajeReal,
+                xp: xpReal,
+            });
+            setSavedXp(typeof resp?.xp_ganado === "number" ? resp.xp_ganado : xpReal);
+        }
+        catch (e) {
+            console.error(e);
+            setSaveError(e?.message || "No se pudo guardar el progreso en el servidor.");
+        }
+        finally {
+            setSavingProgress(false);
+        }
+    };
     const handleComplete = (score) => {
+        const won = score > 0;
         setFinalScore(score);
-        setVictory(score > 0);
+        setVictory(won);
+        setSavedXp(null);
+        setSaveError(null);
+        if (won) {
+            guardarProgresoVictoria(score);
+        }
     };
     if (loadingDatos) {
         return (_jsxs("div", { className: "animate-fade-in", style: {
@@ -159,7 +202,13 @@ export function MinijuegoView({ leccionId, onBack, onComplete, tipoMinijuego, da
                         }, children: victory ? (_jsx("svg", { width: "28", height: "28", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.5", strokeLinecap: "round", strokeLinejoin: "round", children: _jsx("polyline", { points: "20 6 9 17 4 12" }) })) : (_jsxs("svg", { width: "28", height: "28", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.5", strokeLinecap: "round", strokeLinejoin: "round", children: [_jsx("line", { x1: "18", y1: "6", x2: "6", y2: "18" }), _jsx("line", { x1: "6", y1: "6", x2: "18", y2: "18" })] })) }), _jsx("h1", { style: {
                             fontSize: 24, margin: "0 0 8px", fontWeight: 700,
                             color: "#0F172A"
-                        }, children: victory ? "¡Práctica superada!" : "¡Sigue practicando!" }), _jsxs("p", { style: { color: "#64748B", fontSize: 15, margin: "0 0 28px" }, children: ["Puntuaci\u00F3n obtenida: ", _jsxs("strong", { style: { color: "#0F172A" }, children: [finalScore, " XP"] })] }), _jsxs("div", { style: { display: "flex", gap: 12, justifyContent: "center" }, children: [!victory && (_jsxs(_Fragment, { children: [_jsx("button", { onClick: () => { setFinalScore(null); setVictory(false); }, style: {
+                        }, children: victory ? "¡Práctica superada!" : "¡Sigue practicando!" }), _jsxs("p", { style: { color: "#64748B", fontSize: 15, margin: "0 0 10px" }, children: ["Puntuaci\u00F3n obtenida: ", _jsxs("strong", { style: { color: "#0F172A" }, children: [finalScore, " pts"] })] }), victory && (_jsx("p", { style: { color: saveError ? "#DC2626" : "#059669", fontSize: 13.5, fontWeight: 600, margin: "0 0 24px" }, children: savingProgress
+                            ? "Guardando tu progreso..."
+                            : saveError
+                                ? saveError
+                                : savedXp !== null
+                                    ? `+${savedXp} XP registrados en tu progreso`
+                                    : "Progreso registrado" })), !victory && _jsx("div", { style: { marginBottom: 20 } }), _jsxs("div", { style: { display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }, children: [!victory && (_jsxs(_Fragment, { children: [_jsx("button", { onClick: () => { setFinalScore(null); setVictory(false); }, style: {
                                             background: "#2563EB", color: "#FFFFFF",
                                             border: "none", borderRadius: 8,
                                             padding: "10px 20px", fontSize: 14, fontWeight: 600, cursor: "pointer"
@@ -167,29 +216,16 @@ export function MinijuegoView({ leccionId, onBack, onComplete, tipoMinijuego, da
                                             background: "#FFFFFF", color: "#475569",
                                             border: "1px solid #CBD5E1", borderRadius: 8,
                                             padding: "10px 20px", fontSize: 14, fontWeight: 600, cursor: "pointer"
-                                        }, children: "Volver" })] })), victory && (_jsx("button", { onClick: async () => {
-                                    if (leccionId) {
-                                        const token = localStorage.getItem('token');
-                                        if (token) {
-                                            const xpReal = Math.max(25, Math.min(300, finalScore));
-                                            const puntajeReal = Math.max(60, Math.min(100, Math.round((finalScore / 300) * 100)));
-                                            try {
-                                                await progresoClient.completarLeccion(leccionId, token, {
-                                                    puntaje: puntajeReal,
-                                                    xp: xpReal,
-                                                });
-                                            }
-                                            catch (e) {
-                                                console.error(e);
-                                            }
-                                        }
-                                    }
-                                    onComplete();
-                                }, style: {
-                                    background: "#0F172A", color: "#FFFFFF", border: "none", borderRadius: 8,
-                                    padding: "10px 24px", fontSize: 14, fontWeight: 600, cursor: "pointer",
+                                        }, children: "Volver" })] })), victory && saveError && (_jsx("button", { onClick: () => guardarProgresoVictoria(finalScore), disabled: savingProgress, style: {
+                                    background: "#2563EB", color: "#FFFFFF", border: "none", borderRadius: 8,
+                                    padding: "10px 20px", fontSize: 14, fontWeight: 600,
+                                    cursor: savingProgress ? "wait" : "pointer",
+                                }, children: "Reintentar guardado" })), victory && (_jsx("button", { onClick: onComplete, disabled: savingProgress, style: {
+                                    background: savingProgress ? "#94A3B8" : "#0F172A", color: "#FFFFFF", border: "none", borderRadius: 8,
+                                    padding: "10px 24px", fontSize: 14, fontWeight: 600,
+                                    cursor: savingProgress ? "wait" : "pointer",
                                     transition: "all 0.15s ease"
-                                }, children: "Continuar la ruta \u2192" }))] })] }) }));
+                                }, children: savingProgress ? "Guardando..." : "Continuar la ruta →" }))] })] }) }));
     }
     // Pantalla de presentación del minijuego
     if (!gameStarted) {

@@ -49,6 +49,9 @@ export function SalaEnVivo({
   const [retoFinalizado, setRetoFinalizado] = useState(false);
   const [aciertosEquipo, setAciertosEquipo] = useState(0);
   const [modoReto, setModoReto] = useState<"equipo" | "duelo">("equipo");
+  const modoRetoRef = useRef<"equipo" | "duelo">("equipo");
+  modoRetoRef.current = modoReto;
+  const exitedRef = useRef(false);
   const [puntajesDuelo, setPuntajesDuelo] = useState<DueloPuntaje[]>([]);
   const [respondieronIds, setRespondieronIds] = useState<string[]>([]);
 
@@ -92,7 +95,7 @@ export function SalaEnVivo({
       if (manualCloseRef.current) return;
       setWsStatus(reconnectAttemptsRef.current > 0 ? "reconnecting" : "connecting");
 
-      const wsUrl = `${getWsBaseUrl()}/sesiones/ws/${salaInicial.id}?token=${token}`;
+      const wsUrl = `${getWsBaseUrl()}/sesiones/ws/${salaInicial.id}?token=${encodeURIComponent(token)}`;
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
 
@@ -110,6 +113,14 @@ export function SalaEnVivo({
               prev.some((m) => m.id === data.mensaje.id) ? prev : [...prev, data.mensaje]
             );
           } else if (data.type === "usuario_conectado" || data.type === "usuario_desconectado") {
+            if (data.type === "usuario_desconectado" && data.user_id) {
+              setTypingMap((prev) => {
+                if (!(data.user_id in prev)) return prev;
+                const next = { ...prev };
+                delete next[data.user_id];
+                return next;
+              });
+            }
             if (Array.isArray(data.usuarios)) {
               setSala((prev) => ({
                 ...prev,
@@ -183,10 +194,19 @@ export function SalaEnVivo({
           } else if (data.type === "objetivos_actualizados") {
             setObjetivos(Array.isArray(data.objetivos) ? data.objetivos : []);
           } else if (data.type === "duelo_actualizado") {
-            setModoReto(data.modo === "duelo" ? "duelo" : "equipo");
+            const nuevoModo = data.modo === "duelo" ? "duelo" : "equipo";
+            if (nuevoModo !== modoRetoRef.current) {
+              setIndiceReto(0);
+              setOpcionSeleccionada(null);
+              setRetoRespondido(false);
+              setRetoFinalizado(false);
+            }
+            setModoReto(nuevoModo);
             setPuntajesDuelo(Object.values(data.puntajes || {}) as DueloPuntaje[]);
             setRespondieronIds(Array.isArray(data.respondieron_ids) ? data.respondieron_ids : []);
           } else if (data.type === "sala_finalizada") {
+            if (exitedRef.current) return;
+            exitedRef.current = true;
             manualCloseRef.current = true;
             ws.close();
             onSalir(
@@ -200,7 +220,11 @@ export function SalaEnVivo({
       };
 
       ws.onclose = (ev) => {
-        if (manualCloseRef.current || ev.code === 1008) return;
+        if (manualCloseRef.current) return;
+        if (ev.code === 1008) {
+          setErrorMsg("Tu sesión expiró o no es válida para esta sala. Inicia sesión nuevamente.");
+          return;
+        }
         setWsStatus("reconnecting");
         const delay = Math.min(8000, 1200 * Math.pow(1.6, reconnectAttemptsRef.current));
         reconnectAttemptsRef.current += 1;
@@ -352,10 +376,14 @@ export function SalaEnVivo({
     }
   };
 
-  const handleCopiarCodigo = () => {
-    navigator.clipboard.writeText(sala.codigo_invitacion);
-    setCopiado(true);
-    setTimeout(() => setCopiado(false), 2000);
+  const handleCopiarCodigo = async () => {
+    try {
+      await navigator.clipboard.writeText(sala.codigo_invitacion);
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2000);
+    } catch {
+      setErrorMsg("No se pudo copiar automáticamente. Código: " + sala.codigo_invitacion);
+    }
   };
 
   const handleVolverASalas = () => {
@@ -387,7 +415,10 @@ export function SalaEnVivo({
     manualCloseRef.current = true;
     try {
       const resumen = await sesionesClient.finalizarSala(token, sala.id);
-      onSalir("Sala finalizada correctamente.", resumen);
+      if (!exitedRef.current) {
+        exitedRef.current = true;
+        onSalir("Sala finalizada correctamente.", resumen);
+      }
     } catch (err: any) {
       manualCloseRef.current = false;
       setErrorMsg(err.message || "No se pudo finalizar la sala.");
@@ -578,7 +609,7 @@ export function SalaEnVivo({
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
           gap: 16,
           flex: 1,
           minHeight: 0,
@@ -655,6 +686,7 @@ export function SalaEnVivo({
                   respondieronCount={respondieronIds.length}
                   totalParticipantes={sala.participantes.length}
                   currentUserId={user?.id}
+                  puedeAvanzarDuelo={esCreador}
                   onCambiarModo={handleCambiarModoReto}
                   onGenerarReto={handleGenerarReto}
                   onResponder={handleResponderReto}

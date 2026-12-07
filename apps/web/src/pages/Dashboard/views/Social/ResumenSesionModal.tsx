@@ -13,10 +13,14 @@ interface ResumenSesionModalProps {
 export function ResumenSesionModal({ resumen, onClose }: ResumenSesionModalProps) {
   const [copiado, setCopiado] = useState(false);
 
-  const handleCopiar = () => {
-    navigator.clipboard.writeText(`# Resumen: ${resumen.tema}\n\n${resumen.resumen}`);
-    setCopiado(true);
-    setTimeout(() => setCopiado(false), 2000);
+  const handleCopiar = async () => {
+    try {
+      await navigator.clipboard.writeText(`# Resumen: ${resumen.tema}\n\n${resumen.resumen}`);
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2000);
+    } catch {
+      // Clipboard no disponible
+    }
   };
 
   const handleDescargarMd = () => {

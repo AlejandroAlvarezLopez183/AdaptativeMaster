@@ -49,6 +49,9 @@ export function InicioView({ user, setActive, onSelectRuta }) {
     const xpTotal = progreso?.xp_total ?? 0;
     const rutasActivas = rutas?.en_curso?.length ?? 0;
     const rutasCompletadas = rutas?.completado?.length ?? 0;
+    if (loading) {
+        return (_jsxs("div", { style: { maxWidth: '1000px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }, children: [_jsx("div", { className: "skeleton-box", style: { height: 56, width: 320 } }), _jsxs("div", { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 16 }, children: [_jsx("div", { className: "skeleton-box", style: { height: 104 } }), _jsx("div", { className: "skeleton-box", style: { height: 104 } }), _jsx("div", { className: "skeleton-box", style: { height: 104 } }), _jsx("div", { className: "skeleton-box", style: { height: 104 } })] }), _jsx("div", { className: "skeleton-box", style: { height: 180, width: '100%' } })] }));
+    }
     return (_jsxs("div", { className: "animate-fade-in", style: { maxWidth: '1000px', width: '100%', margin: '0 auto', fontFamily: "'Open Sans', system-ui, sans-serif" }, children: [_jsxs("div", { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 28, flexWrap: 'wrap', gap: 16 }, children: [_jsxs("div", { children: [_jsx("span", { style: { fontSize: 13, color: '#64748B', fontWeight: 600, letterSpacing: '0.02em', display: 'block', marginBottom: 4 }, children: fechaCapitalizada }), _jsxs("h1", { style: { fontSize: 28, fontWeight: 700, color: "#0F172A", margin: "0 0 6px", letterSpacing: "-0.02em" }, children: [saludo, ", ", nombre] }), _jsx("p", { style: { margin: 0, color: "#64748B", fontSize: 14 }, children: "Aqu\u00ED tienes un resumen de tu actividad y tus pr\u00F3ximas metas de estudio." })] }), _jsx("div", { style: { display: 'flex', gap: 10 }, children: _jsxs("button", { onClick: () => setActive && setActive('nueva_ruta_wizard'), style: {
                                 display: 'inline-flex',
                                 alignItems: 'center',
@@ -256,7 +259,7 @@ export function InicioView({ user, setActive, onSelectRuta }) {
                                                     border: '1px solid #A7F3D0',
                                                     padding: '2px 8px',
                                                     borderRadius: 12
-                                                }, children: "Pr\u00F3ximamente" })] }), _jsx("h3", { style: { fontSize: 16, fontWeight: 700, color: '#0F172A', margin: '0 0 6px' }, children: "Estudio en comunidad" }), _jsx("p", { style: { margin: 0, color: '#64748B', fontSize: 13, lineHeight: 1.6 }, children: "Conecta con otros compa\u00F1eros para estudiar en simult\u00E1neo, participar en desaf\u00EDos grupales y resolver dudas de temarios juntos." })] }), _jsx("div", { style: { marginTop: 20 }, children: _jsx("button", { onClick: () => setActive && setActive('social'), style: {
+                                                }, children: "En vivo" })] }), _jsx("h3", { style: { fontSize: 16, fontWeight: 700, color: '#0F172A', margin: '0 0 6px' }, children: "Estudio en comunidad" }), _jsx("p", { style: { margin: 0, color: '#64748B', fontSize: 13, lineHeight: 1.6 }, children: "Conecta con otros compa\u00F1eros para estudiar en simult\u00E1neo, participar en desaf\u00EDos grupales y resolver dudas de temarios juntos." })] }), _jsx("div", { style: { marginTop: 20 }, children: _jsx("button", { onClick: () => setActive && setActive('social'), style: {
                                         width: '100%',
                                         background: '#F8FAFC',
                                         color: '#0F172A',

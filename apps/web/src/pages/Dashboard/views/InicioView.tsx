@@ -58,6 +58,21 @@ export function InicioView({ user, setActive, onSelectRuta }: InicioViewProps) {
   const rutasActivas = rutas?.en_curso?.length ?? 0;
   const rutasCompletadas = rutas?.completado?.length ?? 0;
 
+  if (loading) {
+    return (
+      <div style={{ maxWidth: '1000px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div className="skeleton-box" style={{ height: 56, width: 320 }} />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 16 }}>
+          <div className="skeleton-box" style={{ height: 104 }} />
+          <div className="skeleton-box" style={{ height: 104 }} />
+          <div className="skeleton-box" style={{ height: 104 }} />
+          <div className="skeleton-box" style={{ height: 104 }} />
+        </div>
+        <div className="skeleton-box" style={{ height: 180, width: '100%' }} />
+      </div>
+    );
+  }
+
   return (
     <div className="animate-fade-in" style={{ maxWidth: '1000px', width: '100%', margin: '0 auto', fontFamily: "'Open Sans', system-ui, sans-serif" }}>
       
@@ -541,7 +556,7 @@ export function InicioView({ user, setActive, onSelectRuta }: InicioViewProps) {
                 padding: '2px 8px',
                 borderRadius: 12
               }}>
-                Próximamente
+                En vivo
               </span>
             </div>
 

@@ -14,6 +14,8 @@ export function LeccionContenidoView({ leccionId, onGoBack, onOpenTutor, onCompl
     const [elapsedSec, setElapsedSec] = useState(0);
     const [cambiandoVideo, setCambiandoVideo] = useState(false);
     const [videoNotice, setVideoNotice] = useState(null);
+    const [completing, setCompleting] = useState(false);
+    const [completeError, setCompleteError] = useState(null);
     const handleCambiarVideo = async () => {
         if (!leccionId || cambiandoVideo)
             return;
@@ -161,10 +163,10 @@ export function LeccionContenidoView({ leccionId, onGoBack, onOpenTutor, onCompl
                                     fontSize: 11, fontWeight: 600, color: '#1D4ED8',
                                     background: '#EFF6FF', border: '1px solid #DBEAFE', padding: '3px 10px',
                                     borderRadius: 6, textTransform: 'uppercase', letterSpacing: '0.04em'
-                                }, children: "Lecci\u00F3n te\u00F3rica" }), _jsxs("span", { style: { fontSize: 13, color: '#64748B', fontWeight: 500 }, children: ["M\u00F3dulo ", lesson.orden, " \u00B7 Nivel: ", lesson.dificultad] })] }), _jsx("h1", { style: {
+                                }, children: "Lecci\u00F3n te\u00F3rica" }), _jsxs("span", { style: { fontSize: 13, color: '#64748B', fontWeight: 500 }, children: ["M\u00F3dulo ", lesson.contenido?.modulo_numero ?? 1, " \u00B7 Nivel: ", lesson.dificultad] })] }), _jsx("h1", { style: {
                             fontSize: 26, fontWeight: 700, color: '#0F172A', margin: '0 0 12px',
                             letterSpacing: '-0.01em'
-                        }, children: lesson.titulo }), _jsxs("div", { style: { display: 'flex', gap: 20, color: '#64748B', fontSize: 13 }, children: [_jsx("span", { children: "Duraci\u00F3n estimada: 15 min" }), _jsx("span", { children: "\u00B7" }), _jsx("span", { children: "Recompensa: +20 XP" })] })] }), _jsxs("div", { style: { display: 'flex', flexDirection: 'column', gap: 24, marginBottom: 32 }, children: [(() => {
+                        }, children: lesson.titulo }), _jsxs("div", { style: { display: 'flex', gap: 20, color: '#64748B', fontSize: 13 }, children: [_jsx("span", { children: "Duraci\u00F3n estimada: 15 min" }), _jsx("span", { children: "\u00B7" }), _jsx("span", { children: "Recompensa: +50 XP" })] })] }), _jsxs("div", { style: { display: 'flex', flexDirection: 'column', gap: 24, marginBottom: 32 }, children: [(() => {
                         const rawVideoUrl = lesson.contenido?.video_url || "";
                         const searchQuery = lesson.contenido?.video_search_query || lesson.titulo || "";
                         const ytSearchHref = `https://www.youtube.com/results?search_query=${encodeURIComponent(searchQuery)}`;
@@ -277,7 +279,9 @@ export function LeccionContenidoView({ leccionId, onGoBack, onOpenTutor, onCompl
                                     })() })) : ("No hay teoría disponible para esta lección.") })] }), lesson.contenido?.recursos_extra && lesson.contenido.recursos_extra.length > 0 && (_jsxs("div", { style: {
                             background: '#FFFFFF', borderRadius: 14, padding: 28,
                             border: '1px solid #E2E8F0', boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
-                        }, children: [_jsx("h3", { style: { margin: '0 0 16px', fontSize: 16, color: '#0F172A', fontWeight: 700 }, children: "Recursos de lectura recomendados" }), _jsx("div", { style: { display: 'flex', flexDirection: 'column', gap: 10 }, children: lesson.contenido.recursos_extra.map((rec, idx) => (_jsxs("a", { href: rec.url, target: "_blank", rel: "noreferrer", style: {
+                        }, children: [_jsx("h3", { style: { margin: '0 0 16px', fontSize: 16, color: '#0F172A', fontWeight: 700 }, children: "Recursos de lectura recomendados" }), _jsx("div", { style: { display: 'flex', flexDirection: 'column', gap: 10 }, children: lesson.contenido.recursos_extra
+                                    .filter((rec) => typeof rec?.url === 'string' && /^https?:\/\//i.test(rec.url.trim()))
+                                    .map((rec, idx) => (_jsxs("a", { href: rec.url.trim(), target: "_blank", rel: "noopener noreferrer", style: {
                                         display: 'flex', alignItems: 'center', gap: 14, padding: '12px 16px',
                                         background: '#F8FAFC', borderRadius: 8, textDecoration: 'none',
                                         border: '1px solid #E2E8F0', transition: 'all 0.15s ease'
@@ -287,7 +291,7 @@ export function LeccionContenidoView({ leccionId, onGoBack, onOpenTutor, onCompl
                                     }, onMouseLeave: e => {
                                         e.currentTarget.style.background = '#F8FAFC';
                                         e.currentTarget.style.borderColor = '#E2E8F0';
-                                    }, children: [_jsxs("div", { style: { flex: 1 }, children: [_jsx("h4", { style: { margin: '0 0 2px', color: '#1D4ED8', fontSize: 14, fontWeight: 600 }, children: rec.titulo }), _jsx("p", { style: { margin: 0, color: '#64748B', fontSize: 12 }, children: rec.descripcion })] }), _jsx("span", { style: { color: '#94A3B8', fontSize: 16 }, children: "\u2197" })] }, idx))) })] }))] }), _jsxs("div", { style: {
+                                    }, children: [_jsxs("div", { style: { flex: 1 }, children: [_jsx("h4", { style: { margin: '0 0 2px', color: '#1D4ED8', fontSize: 14, fontWeight: 600 }, children: rec.titulo }), _jsx("p", { style: { margin: 0, color: '#64748B', fontSize: 12 }, children: rec.descripcion })] }), _jsx("span", { style: { color: '#94A3B8', fontSize: 16 }, children: "\u2197" })] }, idx))) })] }))] }), completeError && (_jsx("div", { style: { background: '#FEF2F2', border: '1px solid #FECACA', color: '#DC2626', padding: '10px 14px', borderRadius: 10, fontSize: 13, marginBottom: 14 }, children: completeError })), _jsxs("div", { style: {
                     display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14,
                     paddingTop: 24, borderTop: '1px solid #E2E8F0'
                 }, children: [_jsx("button", { style: {
@@ -310,29 +314,34 @@ export function LeccionContenidoView({ leccionId, onGoBack, onOpenTutor, onCompl
                         }, onMouseLeave: e => {
                             e.currentTarget.style.background = '#FFFFFF';
                             e.currentTarget.style.borderColor = '#CBD5E1';
-                        }, onClick: onOpenTutor, children: "Consultar dudas con Tutor IA" }), _jsx("button", { style: {
-                            background: '#0F172A',
+                        }, onClick: onOpenTutor, children: "Consultar dudas con Tutor IA" }), _jsx("button", { disabled: completing, style: {
+                            background: completing ? '#94A3B8' : '#0F172A',
                             color: '#FFFFFF',
                             border: 'none',
                             borderRadius: 8,
                             padding: '12px 20px',
                             fontSize: 14,
                             fontWeight: 600,
-                            cursor: 'pointer',
+                            cursor: completing ? 'wait' : 'pointer',
                             transition: 'all 0.15s ease'
-                        }, onMouseEnter: e => (e.currentTarget.style.background = '#1E293B'), onMouseLeave: e => (e.currentTarget.style.background = '#0F172A'), onClick: async () => {
-                            if (!leccionId)
+                        }, onMouseEnter: e => { if (!completing)
+                            e.currentTarget.style.background = '#1E293B'; }, onMouseLeave: e => { if (!completing)
+                            e.currentTarget.style.background = '#0F172A'; }, onClick: async () => {
+                            if (!leccionId || completing)
                                 return;
                             const token = localStorage.getItem('token');
                             if (!token)
                                 return;
+                            setCompleting(true);
+                            setCompleteError(null);
                             try {
                                 await progresoClient.completarLeccion(leccionId, token);
                                 onComplete();
                             }
                             catch (error) {
                                 console.error("Error completando la lección:", error);
-                                onComplete();
+                                setCompleteError(error?.message || "No se pudo guardar tu progreso. Intenta de nuevo.");
+                                setCompleting(false);
                             }
-                        }, children: "Marcar lecci\u00F3n como completada" })] })] }));
+                        }, children: completing ? 'Guardando progreso...' : 'Marcar lección como completada' })] })] }));
 }

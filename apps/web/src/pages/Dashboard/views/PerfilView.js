@@ -5,6 +5,8 @@ export function PerfilView({ user: initialUser, onUpdateUser }) {
     const [user, setUser] = useState(initialUser);
     const [isEditing, setIsEditing] = useState(false);
     const [loading, setLoading] = useState(false);
+    const [saveError, setSaveError] = useState(null);
+    const [saveSuccess, setSaveSuccess] = useState(false);
     const [rachaActual, setRachaActual] = useState(0);
     const [mejorRacha, setMejorRacha] = useState(0);
     // Estados del form
@@ -54,13 +56,24 @@ export function PerfilView({ user: initialUser, onUpdateUser }) {
             setUser(updatedUser);
             onUpdateUser?.(updatedUser);
             setIsEditing(false);
+            setSaveError(null);
+            setSaveSuccess(true);
+            setTimeout(() => setSaveSuccess(false), 3000);
         }
         catch (error) {
             console.error("Error al guardar perfil", error);
+            setSaveError(error?.message || "No se pudieron guardar los cambios del perfil.");
         }
         finally {
             setLoading(false);
         }
+    };
+    const handleCancelEdit = () => {
+        setNivel(user?.nivel || "Intermedio");
+        setInteresesText(Array.isArray(user?.intereses) ? user.intereses.join(", ") : "");
+        setObjetivos(user?.objetivos || "");
+        setSaveError(null);
+        setIsEditing(false);
     };
     return (_jsxs("div", { className: "animate-fade-in", style: { maxWidth: '800px', width: '100%', margin: '0 auto', fontFamily: "'Open Sans', system-ui, sans-serif" }, children: [_jsxs("div", { style: {
                     background: '#FFFFFF',
@@ -88,37 +101,47 @@ export function PerfilView({ user: initialUser, onUpdateUser }) {
                                     color: "#2563EB",
                                     textTransform: "uppercase",
                                     flexShrink: 0
-                                }, children: user?.nombre ? user.nombre.substring(0, 2) : "US" }), _jsxs("div", { children: [_jsx("h1", { style: { fontSize: 24, fontWeight: 700, color: "#0F172A", margin: "0 0 4px" }, children: user?.nombre || nombre }), _jsx("p", { style: { margin: 0, color: "#64748B", fontSize: 13 }, children: user?.email })] })] }), _jsx("button", { style: {
-                            background: isEditing ? "#0F172A" : "#FFFFFF",
-                            border: isEditing ? "none" : "1px solid #CBD5E1",
-                            color: isEditing ? "#FFFFFF" : "#0F172A",
-                            padding: "9px 18px",
-                            borderRadius: 8,
-                            cursor: loading ? "not-allowed" : "pointer",
-                            fontWeight: 600,
-                            fontSize: 13,
-                            transition: "all 0.15s ease",
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 6
-                        }, onClick: () => {
-                            if (isEditing) {
-                                handleSave();
-                            }
-                            else {
-                                setIsEditing(true);
-                            }
-                        }, disabled: loading, onMouseEnter: e => {
-                            if (!isEditing) {
-                                e.currentTarget.style.background = '#F8FAFC';
-                                e.currentTarget.style.borderColor = '#94A3B8';
-                            }
-                        }, onMouseLeave: e => {
-                            if (!isEditing) {
-                                e.currentTarget.style.background = '#FFFFFF';
-                                e.currentTarget.style.borderColor = '#CBD5E1';
-                            }
-                        }, children: loading ? "Guardando..." : isEditing ? "Guardar cambios" : "Editar perfil" })] }), _jsxs("div", { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 20 }, children: [_jsxs("div", { style: {
+                                }, children: user?.nombre ? user.nombre.substring(0, 2) : "US" }), _jsxs("div", { children: [_jsx("h1", { style: { fontSize: 24, fontWeight: 700, color: "#0F172A", margin: "0 0 4px" }, children: user?.nombre || nombre }), _jsx("p", { style: { margin: 0, color: "#64748B", fontSize: 13 }, children: user?.email })] })] }), _jsxs("div", { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }, children: [isEditing && (_jsx("button", { type: "button", onClick: handleCancelEdit, disabled: loading, style: {
+                                    background: "#FFFFFF",
+                                    border: "1px solid #CBD5E1",
+                                    color: "#475569",
+                                    padding: "9px 16px",
+                                    borderRadius: 8,
+                                    cursor: loading ? "not-allowed" : "pointer",
+                                    fontWeight: 600,
+                                    fontSize: 13,
+                                }, children: "Cancelar" })), _jsx("button", { style: {
+                                    background: isEditing ? "#0F172A" : "#FFFFFF",
+                                    border: isEditing ? "none" : "1px solid #CBD5E1",
+                                    color: isEditing ? "#FFFFFF" : "#0F172A",
+                                    padding: "9px 18px",
+                                    borderRadius: 8,
+                                    cursor: loading ? "not-allowed" : "pointer",
+                                    fontWeight: 600,
+                                    fontSize: 13,
+                                    transition: "all 0.15s ease",
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: 6
+                                }, onClick: () => {
+                                    if (isEditing) {
+                                        handleSave();
+                                    }
+                                    else {
+                                        setSaveError(null);
+                                        setIsEditing(true);
+                                    }
+                                }, disabled: loading, onMouseEnter: e => {
+                                    if (!isEditing) {
+                                        e.currentTarget.style.background = '#F8FAFC';
+                                        e.currentTarget.style.borderColor = '#94A3B8';
+                                    }
+                                }, onMouseLeave: e => {
+                                    if (!isEditing) {
+                                        e.currentTarget.style.background = '#FFFFFF';
+                                        e.currentTarget.style.borderColor = '#CBD5E1';
+                                    }
+                                }, children: loading ? "Guardando..." : isEditing ? "Guardar cambios" : "Editar perfil" })] })] }), saveSuccess && (_jsx("div", { style: { background: '#ECFDF5', border: '1px solid #A7F3D0', color: '#065F46', padding: '10px 14px', borderRadius: 10, fontSize: 13, fontWeight: 600, marginBottom: 16 }, children: "Perfil actualizado correctamente." })), saveError && (_jsx("div", { style: { background: '#FEF2F2', border: '1px solid #FECACA', color: '#DC2626', padding: '10px 14px', borderRadius: 10, fontSize: 13, marginBottom: 16 }, children: saveError })), _jsxs("div", { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 20 }, children: [_jsxs("div", { style: {
                             background: '#FFFFFF',
                             border: '1px solid #E2E8F0',
                             borderRadius: 12,

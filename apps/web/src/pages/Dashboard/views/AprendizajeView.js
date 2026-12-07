@@ -5,6 +5,7 @@ export function AprendizajeView({ setActive, onSelectRuta }) {
     const [tab, setTab] = useState("en_curso");
     const [rutas, setRutas] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [fetchError, setFetchError] = useState(null);
     // Estados para eliminación de ruta
     const [rutaAEliminar, setRutaAEliminar] = useState(null);
     const [eliminando, setEliminando] = useState(false);
@@ -13,17 +14,21 @@ export function AprendizajeView({ setActive, onSelectRuta }) {
     useEffect(() => {
         const fetchRutas = async () => {
             const token = localStorage.getItem('token');
-            if (token) {
-                try {
-                    const data = await iaClient.getRutas(token);
-                    setRutas(data);
-                }
-                catch (error) {
-                    console.error("Error fetching rutas", error);
-                }
-                finally {
-                    setLoading(false);
-                }
+            if (!token) {
+                setLoading(false);
+                return;
+            }
+            try {
+                setFetchError(null);
+                const data = await iaClient.getRutas(token);
+                setRutas(data);
+            }
+            catch (error) {
+                console.error("Error fetching rutas", error);
+                setFetchError(error?.message || "No se pudieron cargar tus rutas de aprendizaje.");
+            }
+            finally {
+                setLoading(false);
             }
         };
         fetchRutas();
@@ -63,7 +68,6 @@ export function AprendizajeView({ setActive, onSelectRuta }) {
     const tabs = [
         { id: "en_curso", label: "En curso" },
         { id: "completado", label: "Completadas" },
-        { id: "guardado", label: "Guardadas" },
     ];
     const rutasA_Mostrar = rutas?.[tab] || [];
     return (_jsxs("div", { className: "animate-fade-in", style: { maxWidth: '960px', width: '100%', margin: '0 auto', fontFamily: "'Open Sans', system-ui, sans-serif" }, children: [_jsxs("div", { style: { marginBottom: 28, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }, children: [_jsxs("div", { children: [_jsx("h1", { style: { fontSize: 26, fontWeight: 700, color: "#0F172A", margin: "0 0 6px", letterSpacing: "-0.01em" }, children: "Mi aprendizaje" }), _jsx("p", { style: { margin: 0, color: "#64748B", fontSize: 14 }, children: "Organiza y retoma tus rutas de estudio activas, finalizadas o archivadas." })] }), _jsxs("button", { onClick: () => { if (setActive)
@@ -99,7 +103,7 @@ export function AprendizajeView({ setActive, onSelectRuta }) {
                         cursor: 'pointer',
                         boxShadow: tab === t.id ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
                         transition: 'all 0.15s ease',
-                    }, children: t.label }, t.id))) }), loading ? (_jsxs("div", { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 20 }, children: [_jsx("div", { className: "skeleton-box", style: { height: 210 } }), _jsx("div", { className: "skeleton-box", style: { height: 210 } }), _jsx("div", { className: "skeleton-box", style: { height: 210 } })] })) : (_jsxs("div", { className: "tab-fade-in", style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 20 }, children: [rutasA_Mostrar.map((curso, idx) => (_jsxs("div", { className: "view-enter", style: {
+                    }, children: t.label }, t.id))) }), fetchError && (_jsx("div", { style: { background: '#FEF2F2', border: '1px solid #FECACA', color: '#DC2626', padding: '12px 16px', borderRadius: 10, marginBottom: 16, fontSize: 13.5 }, children: fetchError })), loading ? (_jsxs("div", { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 20 }, children: [_jsx("div", { className: "skeleton-box", style: { height: 210 } }), _jsx("div", { className: "skeleton-box", style: { height: 210 } }), _jsx("div", { className: "skeleton-box", style: { height: 210 } })] })) : (_jsxs("div", { className: "tab-fade-in", style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 20 }, children: [rutasA_Mostrar.map((curso, idx) => (_jsxs("div", { className: "view-enter", style: {
                             background: '#FFFFFF',
                             border: '1px solid #E2E8F0',
                             borderRadius: 12,

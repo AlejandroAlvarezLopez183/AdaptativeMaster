@@ -6,7 +6,7 @@ interface NuevaRutaWizardProps {
   onCancel: () => void;
 }
 
-const WIZARD_DRAFT_KEY = "estudilab_nueva_ruta_draft";
+const WIZARD_DRAFT_KEY = "adaptativemaster_nueva_ruta_draft";
 
 function loadWizardDraft() {
   try {
@@ -436,7 +436,7 @@ export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) 
             </p>
           </div>
           
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 14 }}>
             {[
               { id: '15m', title: '15 minutos', desc: 'Rápido y diario' },
               { id: '30m', title: '30 minutos', desc: 'Ritmo recomendado' },
@@ -619,7 +619,7 @@ export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) 
             </p>
           </div>
           
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 14 }}>
             {[
               { id: 'amigable', title: 'Cercano', desc: 'Tono amigable y motivador' },
               { id: 'directo', title: 'Directo', desc: 'Respuestas claras y al grano' },

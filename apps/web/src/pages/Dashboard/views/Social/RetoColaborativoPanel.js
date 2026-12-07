@@ -47,7 +47,7 @@ function TablaPosicionesDuelo({ puntajes, currentUserId, titulo, }) {
                                         }, children: [item.puntos, " pts"] })] })] }, item.user_id));
                 }) }))] }));
 }
-export function RetoColaborativoPanel({ temaSala, retos, indiceReto, opcionSeleccionada, retoRespondido, retoFinalizado, aciertosEquipo, generandoReto, modoReto, puntajesDuelo, respondieronCount, totalParticipantes, currentUserId, onCambiarModo, onGenerarReto, onResponder, onSiguiente, }) {
+export function RetoColaborativoPanel({ temaSala, retos, indiceReto, opcionSeleccionada, retoRespondido, retoFinalizado, aciertosEquipo, generandoReto, modoReto, puntajesDuelo, respondieronCount, totalParticipantes, currentUserId, puedeAvanzarDuelo = true, onCambiarModo, onGenerarReto, onResponder, onSiguiente, }) {
     const renderSelectorModo = () => (_jsxs("div", { style: {
             display: "inline-flex",
             background: "#F1F5F9",
@@ -148,6 +148,8 @@ export function RetoColaborativoPanel({ temaSala, retos, indiceReto, opcionSelec
                     }, children: generandoReto ? "Generando nuevo reto..." : "↻ Generar nuevo reto IA" })] }));
     }
     const retoActual = retos[indiceReto];
+    if (!retoActual)
+        return null;
     const progressPct = ((indiceReto + 1) / retos.length) * 100;
     return (_jsxs("div", { children: [_jsxs("div", { style: {
                     display: "flex",
@@ -264,7 +266,7 @@ export function RetoColaborativoPanel({ temaSala, retos, indiceReto, opcionSelec
                                     marginBottom: 4,
                                 }, children: opcionSeleccionada === retoActual.correcta
                                     ? "✓ Respuesta correcta"
-                                    : "Explicación del concepto" }), _jsx("div", { style: { fontSize: 13, color: "#374151", lineHeight: 1.5 }, children: retoActual.explicacion })] })), modoReto === "duelo" && (_jsx(TablaPosicionesDuelo, { puntajes: puntajesDuelo, currentUserId: currentUserId, titulo: "Tabla de posiciones en vivo" })), _jsx("button", { onClick: onSiguiente, style: {
+                                    : "Explicación del concepto" }), _jsx("div", { style: { fontSize: 13, color: "#374151", lineHeight: 1.5 }, children: retoActual.explicacion })] })), modoReto === "duelo" && (_jsx(TablaPosicionesDuelo, { puntajes: puntajesDuelo, currentUserId: currentUserId, titulo: "Tabla de posiciones en vivo" })), modoReto === "duelo" && !puedeAvanzarDuelo ? (_jsx("div", { style: { fontSize: 12.5, color: "#64748B", fontWeight: 600 }, children: "Esperando a que el anfitri\u00F3n avance a la siguiente pregunta..." })) : (_jsx("button", { onClick: onSiguiente, style: {
                             alignSelf: "flex-start",
                             background: "#2563EB",
                             color: "#FFFFFF",
@@ -278,5 +280,5 @@ export function RetoColaborativoPanel({ temaSala, retos, indiceReto, opcionSelec
                             ? "Siguiente pregunta →"
                             : modoReto === "duelo"
                                 ? "Ver podio final →"
-                                : "Ver resumen del equipo →" })] }))] }));
+                                : "Ver resumen del equipo →" }))] }))] }));
 }
