@@ -1,5 +1,6 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useState } from 'react';
+import { auth } from '@adaptativemaster/shared';
 export function ConfigSeguridad({ onBack }) {
     const [currentPassword, setCurrentPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
@@ -8,23 +9,34 @@ export function ConfigSeguridad({ onBack }) {
     const [error, setError] = useState('');
     const [success, setSuccess] = useState(false);
     const handleSave = async () => {
+        setError('');
+        setSuccess(false);
+        if (!currentPassword.trim()) {
+            setError("Ingresa tu contraseña actual.");
+            return;
+        }
+        if (newPassword.length < 6) {
+            setError("La nueva contraseña debe tener al menos 6 caracteres.");
+            return;
+        }
         if (newPassword !== confirmPassword) {
-            setError("Las contraseñas nuevas no coinciden");
+            setError("Las contraseñas nuevas no coinciden.");
             return;
         }
         setLoading(true);
-        setError('');
-        setSuccess(false);
         try {
-            await new Promise(resolve => setTimeout(resolve, 800));
+            const token = localStorage.getItem('token');
+            if (!token)
+                throw new Error("No autenticado");
+            await auth.cambiarPassword({ current_password: currentPassword, new_password: newPassword }, token);
             setSuccess(true);
             setCurrentPassword('');
             setNewPassword('');
             setConfirmPassword('');
-            setTimeout(() => setSuccess(false), 3000);
+            setTimeout(() => setSuccess(false), 3500);
         }
         catch (err) {
-            setError('Error al actualizar la contraseña');
+            setError(err.message || 'Error al actualizar la contraseña');
         }
         finally {
             setLoading(false);

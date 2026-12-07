@@ -12,13 +12,24 @@ export default function Register() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    const nombreLimpio = nombre.trim();
+    const emailLimpio = email.trim();
+    if (!nombreLimpio) {
+      setError('Ingresa tu nombre completo.');
+      return;
+    }
+    if (password.length < 6 || password.length > 72) {
+      setError('La contraseña debe tener entre 6 y 72 caracteres.');
+      return;
+    }
     setLoading(true);
     setError('');
     
     try {
-      await auth.register(nombre, email, password);
-      // Redirigir al login para que entre
-      navigate('/login');
+      await auth.register(nombreLimpio, emailLimpio, password);
+      navigate('/login', {
+        state: { notice: 'Cuenta creada correctamente. Ya puedes iniciar sesión.' },
+      });
     } catch (err: any) {
       setError(err.message || 'Error al crear la cuenta');
     } finally {
@@ -99,6 +110,8 @@ export default function Register() {
               placeholder="Mínimo 6 caracteres" 
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              minLength={6}
+              maxLength={72}
               required
             />
           </div>

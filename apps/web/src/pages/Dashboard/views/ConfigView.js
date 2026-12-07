@@ -5,7 +5,6 @@ import { ConfigCuenta } from "./ConfigSections/ConfigCuenta";
 import { ConfigNotificaciones } from "./ConfigSections/ConfigNotificaciones";
 import { ConfigPrivacidad } from "./ConfigSections/ConfigPrivacidad";
 import { ConfigPreferencias } from "./ConfigSections/ConfigPreferencias";
-import { ConfigIdioma } from "./ConfigSections/ConfigIdioma";
 import { ConfigSeguridad } from "./ConfigSections/ConfigSeguridad";
 export function ConfigView({ onLogout, user, onUpdateUser }) {
     const [activeSection, setActiveSection] = useState(null);
@@ -39,13 +38,6 @@ export function ConfigView({ onLogout, user, onUpdateUser }) {
             action: () => setActiveSection("preferencias")
         },
         {
-            id: "idioma",
-            label: "Idioma",
-            desc: "Español (predeterminado)",
-            icon: (_jsxs("svg", { width: "20", height: "20", viewBox: "0 0 24 24", fill: "none", stroke: "#0284C7", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", children: [_jsx("circle", { cx: "12", cy: "12", r: "10" }), _jsx("line", { x1: "2", y1: "12", x2: "22", y2: "12" }), _jsx("path", { d: "M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" })] })),
-            action: () => setActiveSection("idioma")
-        },
-        {
             id: "seguridad",
             label: "Seguridad",
             desc: "Cambio de contraseña y credenciales",
@@ -67,7 +59,7 @@ export function ConfigView({ onLogout, user, onUpdateUser }) {
             onBack: () => setActiveSection(null),
             onUpdateUser
         };
-        return (_jsxs("div", { style: { maxWidth: '800px', width: '100%', margin: '0 auto', fontFamily: "'Open Sans', system-ui, sans-serif" }, children: [activeSection === "cuenta" && _jsx(ConfigCuenta, { ...commonProps }), activeSection === "notificaciones" && _jsx(ConfigNotificaciones, { ...commonProps }), activeSection === "privacidad" && _jsx(ConfigPrivacidad, { ...commonProps }), activeSection === "preferencias" && _jsx(ConfigPreferencias, { ...commonProps }), activeSection === "idioma" && _jsx(ConfigIdioma, { ...commonProps }), activeSection === "seguridad" && _jsx(ConfigSeguridad, { onBack: commonProps.onBack })] }));
+        return (_jsxs("div", { style: { maxWidth: '800px', width: '100%', margin: '0 auto', fontFamily: "'Open Sans', system-ui, sans-serif" }, children: [activeSection === "cuenta" && _jsx(ConfigCuenta, { ...commonProps }), activeSection === "notificaciones" && _jsx(ConfigNotificaciones, { ...commonProps }), activeSection === "privacidad" && _jsx(ConfigPrivacidad, { ...commonProps }), activeSection === "preferencias" && _jsx(ConfigPreferencias, { ...commonProps }), activeSection === "seguridad" && _jsx(ConfigSeguridad, { onBack: commonProps.onBack })] }));
     }
     return (_jsxs("div", { className: "animate-fade-in", style: { maxWidth: '900px', width: '100%', margin: '0 auto', fontFamily: "'Open Sans', system-ui, sans-serif" }, children: [_jsxs("div", { style: { marginBottom: 28 }, children: [_jsx("h1", { style: { fontSize: 26, fontWeight: 700, color: "#0F172A", margin: "0 0 6px", letterSpacing: "-0.01em" }, children: "Configuraci\u00F3n" }), _jsx("p", { style: { color: "#64748B", margin: 0, fontSize: 14 }, children: "Ajusta tus preferencias de estudio, privacidad y credenciales de acceso." })] }), _jsx("div", { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }, children: opciones.map((opc) => (_jsxs("div", { onClick: opc.action, style: {
                         background: '#FFFFFF',

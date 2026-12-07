@@ -1,16 +1,41 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { useState } from "react";
-import { auth } from "@adaptativemaster/shared";
-export function PerfilView({ user: initialUser }) {
+import { useEffect, useState } from "react";
+import { auth, progresoClient } from "@adaptativemaster/shared";
+export function PerfilView({ user: initialUser, onUpdateUser }) {
     const [user, setUser] = useState(initialUser);
     const [isEditing, setIsEditing] = useState(false);
     const [loading, setLoading] = useState(false);
+    const [rachaActual, setRachaActual] = useState(0);
+    const [mejorRacha, setMejorRacha] = useState(0);
     // Estados del form
     const [nivel, setNivel] = useState(user?.nivel || "Intermedio");
     const [interesesText, setInteresesText] = useState(user?.intereses?.join(", ") || "");
     const [objetivos, setObjetivos] = useState(user?.objetivos || "");
+    useEffect(() => {
+        setUser(initialUser);
+        if (initialUser) {
+            setNivel(initialUser.nivel || "Intermedio");
+            setInteresesText(initialUser.intereses?.join(", ") || "");
+            setObjetivos(initialUser.objetivos || "");
+        }
+    }, [initialUser]);
+    useEffect(() => {
+        const fetchRacha = async () => {
+            const token = localStorage.getItem("token");
+            if (!token)
+                return;
+            try {
+                const res = await progresoClient.getResumen(token);
+                setRachaActual(res?.racha?.dias_actuales ?? 0);
+                setMejorRacha(res?.racha?.mejor_racha ?? 0);
+            }
+            catch (err) {
+                console.error("Error cargando racha del perfil", err);
+            }
+        };
+        fetchRacha();
+    }, []);
     const nombre = user?.nombre?.split(" ")[0] || "Usuario";
-    const rachas = "0";
     const handleSave = async () => {
         setLoading(true);
         const token = localStorage.getItem("token");
@@ -27,6 +52,7 @@ export function PerfilView({ user: initialUser }) {
             };
             const updatedUser = await auth.updatePerfil(payload, token);
             setUser(updatedUser);
+            onUpdateUser?.(updatedUser);
             setIsEditing(false);
         }
         catch (error) {
@@ -113,7 +139,7 @@ export function PerfilView({ user: initialUser }) {
                             borderRadius: 12,
                             padding: 24,
                             boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
-                        }, children: [_jsx("h3", { style: { margin: '0 0 8px', fontSize: 12, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 600 }, children: "Racha actual" }), _jsx("div", { style: { display: 'flex', alignItems: 'center', gap: 10 }, children: _jsxs("span", { style: { fontSize: 20, fontWeight: 700, color: '#0F172A' }, children: [rachas, " d\u00EDas activos"] }) })] }), _jsxs("div", { style: {
+                        }, children: [_jsx("h3", { style: { margin: '0 0 8px', fontSize: 12, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 600 }, children: "Racha actual" }), _jsxs("div", { style: { display: 'flex', flexDirection: 'column', gap: 2 }, children: [_jsxs("span", { style: { fontSize: 20, fontWeight: 700, color: '#0F172A' }, children: [rachaActual, " ", rachaActual === 1 ? "día activo" : "días activos"] }), mejorRacha > 0 && (_jsxs("span", { style: { fontSize: 12, color: '#64748B' }, children: ["Mejor racha: ", mejorRacha, " ", mejorRacha === 1 ? "día" : "días"] }))] })] }), _jsxs("div", { style: {
                             background: '#FFFFFF',
                             border: '1px solid #E2E8F0',
                             borderRadius: 12,

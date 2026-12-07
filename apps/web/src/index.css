@@ -29,6 +29,42 @@ body {
 }
 .node-active-pulse { animation: pulse-glow 2.4s ease-in-out infinite; }
 
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.dashboard-root .user-markdown-bubble,
+.dashboard-root .user-markdown-bubble p,
+.dashboard-root .user-markdown-bubble li,
+.dashboard-root .user-markdown-bubble strong,
+.dashboard-root .user-markdown-bubble em,
+.dashboard-root .user-markdown-bubble h1,
+.dashboard-root .user-markdown-bubble h2,
+.dashboard-root .user-markdown-bubble h3,
+.dashboard-root .user-markdown-bubble a {
+  color: #FFFFFF !important;
+}
+.dashboard-root .user-markdown-bubble code {
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #F8FAFC !important;
+}
+
 ::-webkit-scrollbar { width: 0; height: 0; }
 * { scrollbar-width: none; }
 

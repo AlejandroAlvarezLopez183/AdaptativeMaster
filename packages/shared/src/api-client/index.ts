@@ -7,7 +7,13 @@ const getBaseUrl = () => {
     if (typeof process !== "undefined" && process.env && process.env.API_BASE_URL) {
         return process.env.API_BASE_URL;
     }
-    // TODO: En prod, usar url de prod. 
+    if (typeof window !== "undefined" && window.location) {
+        const { protocol, hostname, port } = window.location;
+        if (port === "5173" || port === "4173") {
+            return `${protocol}//${hostname}:8000/api`;
+        }
+        return `${protocol}//${hostname}${port ? `:${port}` : ""}/api`;
+    }
     return "http://localhost:8000/api";
 }
 
@@ -17,11 +23,42 @@ export function getWsBaseUrl(): string {
   if (typeof window !== "undefined" && window.location) {
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     const host = window.location.hostname;
-    // En desarrollo local el backend escucha en el puerto 8000
-    const port = window.location.port === "5173" ? "8000" : window.location.port;
+    const port =
+      window.location.port === "5173" || window.location.port === "4173"
+        ? "8000"
+        : window.location.port;
     return `${proto}//${host}${port ? `:${port}` : ""}/api`;
   }
   return API_BASE_URL.replace(/^http/, "ws");
+}
+
+function formatApiErrorDetail(detail: any, status: number): string {
+  if (!detail) return `Error de conexión (HTTP ${status})`;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    const msgs = detail
+      .map((item) => {
+        if (typeof item === "string") return item;
+        if (item && typeof item.msg === "string") {
+          const campo = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : "";
+          const raw = item.msg;
+          if (raw.toLowerCase().includes("at least 6 characters")) {
+            return "La contraseña debe tener al menos 6 caracteres.";
+          }
+          if (raw.toLowerCase().includes("valid email")) {
+            return "Ingresa un correo electrónico válido.";
+          }
+          return campo ? `${campo}: ${raw}` : raw;
+        }
+        return "";
+      })
+      .filter(Boolean);
+    if (msgs.length > 0) return msgs.join(" ");
+  }
+  if (typeof detail === "object" && typeof detail.message === "string") {
+    return detail.message;
+  }
+  return `Error en la solicitud (HTTP ${status})`;
 }
 
 export async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
@@ -34,7 +71,7 @@ export async function apiFetch<T>(path: string, options?: RequestInit): Promise<
       }
     }
     const errorData = await res.json().catch(() => ({}));
-    throw new Error(errorData.detail || `API error: ${res.status}`);
+    throw new Error(formatApiErrorDetail(errorData.detail, res.status));
   }
   return res.json();
 }

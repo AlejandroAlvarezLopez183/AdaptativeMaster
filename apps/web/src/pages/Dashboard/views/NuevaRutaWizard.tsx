@@ -693,7 +693,7 @@ export function NuevaRutaWizard({ onComplete, onCancel }: NuevaRutaWizardProps) 
                     ? 'Estructurando los módulos y secuenciando las lecciones...'
                     : elapsedSec < 28
                     ? 'Integrando minijuegos, quizzes y evaluación final...'
-                    : 'Finalizando el temario con la IA gratuita. Gracias por tu paciencia...'}
+                    : 'Finalizando los últimos detalles de tu temario. Gracias por tu paciencia...'}
                 </p>
                 <div style={{ width: '100%', height: 6, background: '#E2E8F0', borderRadius: 4, overflow: 'hidden', marginBottom: 8 }}>
                   <div

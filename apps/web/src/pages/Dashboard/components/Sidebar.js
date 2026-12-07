@@ -15,7 +15,6 @@ const NAV_MAIN = [
         id: "social",
         label: "Aprender con otros",
         icon: (active) => (_jsxs("svg", { width: "18", height: "18", viewBox: "0 0 24 24", fill: "none", stroke: active ? "#2563EB" : "#64748B", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", children: [_jsx("path", { d: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" }), _jsx("circle", { cx: "9", cy: "7", r: "4" }), _jsx("path", { d: "M23 21v-2a4 4 0 0 0-3-3.87" }), _jsx("path", { d: "M16 3.13a4 4 0 0 1 0 7.75" })] })),
-        live: true,
     },
     {
         id: "tutor",
@@ -116,6 +115,16 @@ function NavItem({ id, label, icon, badge, live, active, onClick, small }) {
                         } }), "Pronto"] }))] }));
 }
 export function Sidebar({ active, setActive, user, onLogout }) {
+    const aprendizajeSubViews = new Set([
+        "aprendizaje",
+        "ruta_detalle",
+        "nueva_ruta_wizard",
+        "leccion_duolingo",
+        "leccion_contenido",
+        "examen",
+        "minijuego",
+    ]);
+    const effectiveActive = aprendizajeSubViews.has(active) ? "aprendizaje" : active;
     return (_jsxs("aside", { style: {
             width: 260,
             background: "#FFFFFF",
@@ -139,7 +148,7 @@ export function Sidebar({ active, setActive, user, onLogout }) {
                                 alignItems: "center",
                                 justifyContent: "center",
                                 flexShrink: 0,
-                            }, children: _jsxs("svg", { width: "20", height: "20", viewBox: "0 0 24 24", fill: "none", stroke: "#2563EB", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", children: [_jsx("path", { d: "M22 10v6M2 10l10-5 10 5-10 5z" }), _jsx("path", { d: "M6 12v5c3 3 9 3 12 0v-5" })] }) }), _jsxs("div", { style: { display: "flex", flexDirection: "column" }, children: [_jsxs("div", { style: { display: "flex", alignItems: "baseline", gap: 3 }, children: [_jsx("span", { style: { fontSize: 16, fontWeight: 700, color: "#0F172A", letterSpacing: "-0.01em" }, children: "Adaptative" }), _jsx("span", { style: { fontSize: 16, fontWeight: 700, color: "#2563EB" }, children: "Master" })] }), _jsx("span", { style: { fontSize: 11, color: "#64748B", fontWeight: 500 }, children: "EstudiLab AI" })] })] }) }), _jsxs("div", { style: { flex: 1, padding: "16px 12px", display: "flex", flexDirection: "column", gap: 3, overflowY: "auto" }, children: [_jsx("div", { style: { padding: "4px 10px 8px", fontSize: 11, fontWeight: 600, color: "#94A3B8", letterSpacing: "0.06em", textTransform: "uppercase" }, children: "Men\u00FA principal" }), NAV_MAIN.map((item) => (_jsx(NavItem, { ...item, active: active === item.id, onClick: () => setActive(item.id) }, item.id)))] }), _jsxs("div", { style: { borderTop: "1px solid #F1F5F9", padding: "12px 12px 6px", display: "flex", flexDirection: "column", gap: 2 }, children: [_jsx("div", { style: { padding: "4px 10px 6px", fontSize: 11, fontWeight: 600, color: "#94A3B8", letterSpacing: "0.06em", textTransform: "uppercase" }, children: "Preferencias" }), NAV_BOTTOM.map((item) => (_jsx(NavItem, { ...item, active: active === item.id, onClick: () => setActive(item.id), small: true }, item.id)))] }), _jsxs("div", { style: {
+                            }, children: _jsxs("svg", { width: "20", height: "20", viewBox: "0 0 24 24", fill: "none", stroke: "#2563EB", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", children: [_jsx("path", { d: "M22 10v6M2 10l10-5 10 5-10 5z" }), _jsx("path", { d: "M6 12v5c3 3 9 3 12 0v-5" })] }) }), _jsxs("div", { style: { display: "flex", flexDirection: "column" }, children: [_jsxs("div", { style: { display: "flex", alignItems: "baseline", gap: 3 }, children: [_jsx("span", { style: { fontSize: 16, fontWeight: 700, color: "#0F172A", letterSpacing: "-0.01em" }, children: "Adaptative" }), _jsx("span", { style: { fontSize: 16, fontWeight: 700, color: "#2563EB" }, children: "Master" })] }), _jsx("span", { style: { fontSize: 11, color: "#64748B", fontWeight: 500 }, children: "EstudiLab AI" })] })] }) }), _jsxs("div", { style: { flex: 1, padding: "16px 12px", display: "flex", flexDirection: "column", gap: 3, overflowY: "auto" }, children: [_jsx("div", { style: { padding: "4px 10px 8px", fontSize: 11, fontWeight: 600, color: "#94A3B8", letterSpacing: "0.06em", textTransform: "uppercase" }, children: "Men\u00FA principal" }), NAV_MAIN.map((item) => (_jsx(NavItem, { ...item, active: effectiveActive === item.id, onClick: () => setActive(item.id) }, item.id)))] }), _jsxs("div", { style: { borderTop: "1px solid #F1F5F9", padding: "12px 12px 6px", display: "flex", flexDirection: "column", gap: 2 }, children: [_jsx("div", { style: { padding: "4px 10px 6px", fontSize: 11, fontWeight: 600, color: "#94A3B8", letterSpacing: "0.06em", textTransform: "uppercase" }, children: "Preferencias" }), NAV_BOTTOM.map((item) => (_jsx(NavItem, { ...item, active: active === item.id, onClick: () => setActive(item.id), small: true }, item.id)))] }), _jsxs("div", { style: {
                     margin: "8px 12px 16px",
                     padding: "10px 12px",
                     borderRadius: 10,

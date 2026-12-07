@@ -1,6 +1,6 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useState } from "react";
-import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Link, Navigate, useLocation } from "react-router-dom";
 import Login from "./pages/Auth/Login";
 import Register from "./pages/Auth/Register";
 import Dashboard from "./pages/Dashboard/Dashboard";
@@ -38,7 +38,6 @@ function Nav() {
                             }, children: _jsxs("svg", { width: "20", height: "20", viewBox: "0 0 24 24", fill: "none", stroke: "#2563EB", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [_jsx("path", { d: "M22 10v6M2 10l10-5 10 5-10 5z" }), _jsx("path", { d: "M6 12v5c3 3 9 3 12 0v-5" })] }) }), _jsxs("div", { style: { display: "flex", alignItems: "baseline", gap: 3 }, children: [_jsx("span", { style: { fontSize: 20, fontWeight: 800, color: "#0F172A", letterSpacing: "-0.02em" }, children: "Adaptative" }), _jsx("span", { style: { fontSize: 20, fontWeight: 700, color: "#2563EB", letterSpacing: "-0.02em" }, children: "Master" })] })] }), _jsx("div", { style: { display: "flex", alignItems: "center", gap: 32 }, className: "nav-desktop", children: [
                         { label: "Cómo funciona", href: "#como-funciona" },
                         { label: "Características", href: "#caracteristicas" },
-                        { label: "Testimonios", href: "#testimonios" },
                     ].map((item) => (_jsx("a", { href: item.href, style: {
                             fontSize: 14,
                             fontWeight: 500,
@@ -307,49 +306,7 @@ function Hero() {
                                 }, onMouseLeave: (e) => {
                                     e.currentTarget.style.background = "#FFFFFF";
                                     e.currentTarget.style.borderColor = "#CBD5E1";
-                                }, children: "Ver c\u00F3mo funciona" })] }), _jsxs("div", { style: { marginTop: 44, display: "flex", alignItems: "center", gap: 18 }, children: [_jsx("div", { style: { display: "flex" }, children: [
-                                    { text: "MR", bg: "#EFF6FF", color: "#1D4ED8" },
-                                    { text: "CA", bg: "#FDF2F8", color: "#DB2777" },
-                                    { text: "JP", bg: "#ECFDF5", color: "#059669" },
-                                    { text: "LV", bg: "#FFFBEB", color: "#D97706" },
-                                    { text: "SO", bg: "#F3E8FF", color: "#7E22CE" },
-                                ].map((user, i) => (_jsx("div", { style: {
-                                        width: 34,
-                                        height: 34,
-                                        borderRadius: "50%",
-                                        background: user.bg,
-                                        color: user.color,
-                                        border: "2.5px solid #FFFFFF",
-                                        marginLeft: i === 0 ? 0 : -8,
-                                        display: "flex",
-                                        alignItems: "center",
-                                        justifyContent: "center",
-                                        fontSize: 11,
-                                        fontWeight: 700,
-                                        boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
-                                    }, children: user.text }, i))) }), _jsxs("div", { children: [_jsx("div", { style: { display: "flex", gap: 3, marginBottom: 2 }, children: Array.from({ length: 5 }).map((_, i) => (_jsx("svg", { width: "14", height: "14", viewBox: "0 0 20 20", fill: "#F59E0B", children: _jsx("path", { d: "M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" }) }, i))) }), _jsxs("p", { style: { fontSize: 13, color: "#64748B", margin: 0 }, children: [_jsx("strong", { style: { color: "#0F172A", fontWeight: 700 }, children: "+12,000 estudiantes" }), " progresando hoy"] })] })] })] }), _jsx("div", { className: "hero-trail", style: { display: "flex", justifyContent: "center" }, children: _jsx(LearningPathPreview, {}) })] }));
-}
-// ── Stats Banner ────────────────────────────────────────────────────────────
-const STATS = [
-    { value: "12,000+", label: "Estudiantes activos", desc: "Aprendiendo a su propio ritmo" },
-    { value: "94%", label: "Tasa de finalización", desc: "En rutas adaptativas completadas" },
-    { value: "3.2×", label: "Mayor retención", desc: "Comparado con temarios estáticos" },
-    { value: "48+", label: "Áreas de estudio", desc: "Desde programación hasta idiomas" },
-];
-function StatsBanner() {
-    return (_jsx("section", { id: "metricas", style: {
-            background: "#F8FAFC",
-            borderTop: "1px solid #E2E8F0",
-            borderBottom: "1px solid #E2E8F0",
-            padding: "48px 24px",
-        }, children: _jsx("div", { style: {
-                maxWidth: 1200,
-                margin: "0 auto",
-                display: "grid",
-                gridTemplateColumns: "repeat(4, 1fr)",
-                gap: 32,
-                textAlign: "center",
-            }, className: "stats-grid", children: STATS.map((s, i) => (_jsxs("div", { children: [_jsx("div", { style: { fontSize: "clamp(28px, 3.2vw, 42px)", fontWeight: 800, color: "#0F172A", letterSpacing: "-0.02em", marginBottom: 4 }, children: s.value }), _jsx("div", { style: { fontSize: 14, fontWeight: 700, color: "#334155", marginBottom: 2 }, children: s.label }), _jsx("div", { style: { fontSize: 12, color: "#64748B" }, children: s.desc })] }, i))) }) }));
+                                }, children: "Ver c\u00F3mo funciona" })] })] }), _jsx("div", { className: "hero-trail", style: { display: "flex", justifyContent: "center" }, children: _jsx(LearningPathPreview, {}) })] }));
 }
 // ── How It Works ────────────────────────────────────────────────────────────
 const STEPS = [
@@ -489,75 +446,6 @@ function Features() {
                                     marginBottom: 16,
                                 }, children: f.icon }), _jsx("h3", { style: { fontSize: 16, fontWeight: 700, color: "#0F172A", margin: "0 0 8px" }, children: f.title }), _jsx("p", { style: { fontSize: 13.5, color: "#64748B", lineHeight: 1.55, margin: 0 }, children: f.desc })] }, i))) })] }) }));
 }
-// ── Testimonials ────────────────────────────────────────────────────────────
-const TESTIMONIALS = [
-    {
-        quote: "Llevaba meses intentando aprender cálculo por mi cuenta y me atascaba siempre en las mismas derivadas. Con la ruta adaptativa entendí los vacíos que tenía y en 3 semanas aprobé.",
-        name: "Marcos Reyes",
-        role: "Estudiante de Ingeniería",
-        initials: "MR",
-        color: "#2563EB",
-    },
-    {
-        quote: "Lo que más valoro es que no me hace perder tiempo con lo que ya conozco. En inglés técnico saltó directamente a vocabulario profesional y análisis de casos reales.",
-        name: "Carla Andrade",
-        role: "Analista de Datos",
-        initials: "CA",
-        color: "#059669",
-    },
-    {
-        quote: "El Tutor IA es muy superior a un chatbot ordinario: sabe exactamente en qué lección voy, qué dudas tuve ayer y cómo explicarme las cosas paso por paso.",
-        name: "Jorge Palacios",
-        role: "Docente de Ciencias",
-        initials: "JP",
-        color: "#7C3AED",
-    },
-];
-function Testimonials() {
-    return (_jsxs("section", { id: "testimonios", style: { padding: "90px 24px", maxWidth: 1200, margin: "0 auto" }, children: [_jsxs("div", { style: { maxWidth: 600, marginBottom: 54 }, children: [_jsx("div", { style: {
-                            display: "inline-block",
-                            fontSize: 12,
-                            fontWeight: 700,
-                            color: "#2563EB",
-                            textTransform: "uppercase",
-                            letterSpacing: "0.08em",
-                            marginBottom: 10,
-                        }, children: "Testimonios" }), _jsx("h2", { style: {
-                            fontSize: "clamp(28px, 3.5vw, 42px)",
-                            fontWeight: 800,
-                            color: "#0F172A",
-                            margin: "0 0 14px",
-                            lineHeight: 1.2,
-                            letterSpacing: "-0.02em",
-                        }, children: "Historias de quienes ya recorren su ruta" }), _jsx("p", { style: { fontSize: 16, color: "#64748B", margin: 0, lineHeight: 1.6 }, children: "Estudiantes y profesionales que transformaron su forma de aprender." })] }), _jsx("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 24 }, className: "testimonials-grid", children: TESTIMONIALS.map((t, i) => (_jsxs("div", { style: {
-                        background: "#FFFFFF",
-                        borderRadius: 16,
-                        padding: "30px 26px",
-                        border: "1px solid #E2E8F0",
-                        boxShadow: "0 2px 4px rgba(0,0,0,0.02)",
-                        display: "flex",
-                        flexDirection: "column",
-                        justifyContent: "space-between",
-                    }, children: [_jsxs("div", { children: [_jsx("div", { style: { display: "flex", gap: 3, marginBottom: 16 }, children: Array.from({ length: 5 }).map((_, j) => (_jsx("svg", { width: "15", height: "15", viewBox: "0 0 20 20", fill: "#F59E0B", children: _jsx("path", { d: "M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" }) }, j))) }), _jsxs("p", { style: {
-                                        fontSize: 14.5,
-                                        color: "#334155",
-                                        lineHeight: 1.6,
-                                        margin: "0 0 24px",
-                                        fontStyle: "italic",
-                                    }, children: ["\"", t.quote, "\""] })] }), _jsxs("div", { style: { display: "flex", alignItems: "center", gap: 12, paddingTop: 16, borderTop: "1px solid #F1F5F9" }, children: [_jsx("div", { style: {
-                                        width: 38,
-                                        height: 38,
-                                        borderRadius: "50%",
-                                        background: "#EFF6FF",
-                                        border: `1.5px solid ${t.color}`,
-                                        display: "flex",
-                                        alignItems: "center",
-                                        justifyContent: "center",
-                                        fontSize: 12,
-                                        fontWeight: 700,
-                                        color: t.color,
-                                    }, children: t.initials }), _jsxs("div", { children: [_jsx("div", { style: { fontSize: 13.5, fontWeight: 700, color: "#0F172A" }, children: t.name }), _jsx("div", { style: { fontSize: 12, color: "#64748B" }, children: t.role })] })] })] }, i))) })] }));
-}
 // ── Final CTA ───────────────────────────────────────────────────────────────
 function FinalCTA() {
     return (_jsx("section", { style: { padding: "0 24px 100px", maxWidth: 1200, margin: "0 auto" }, children: _jsx("div", { style: {
@@ -644,9 +532,22 @@ function Footer() {
 }
 // ── Landing Page Wrapper ────────────────────────────────────────────────────
 function Landing() {
-    return (_jsxs("div", { style: { background: "#FFFFFF", minHeight: "100vh", color: "#0F172A" }, children: [_jsx(Nav, {}), _jsx(Hero, {}), _jsx(StatsBanner, {}), _jsx(HowItWorks, {}), _jsx(Features, {}), _jsx(Testimonials, {}), _jsx(FinalCTA, {}), _jsx(Footer, {})] }));
+    return (_jsxs("div", { style: { background: "#FFFFFF", minHeight: "100vh", color: "#0F172A" }, children: [_jsx(Nav, {}), _jsx(Hero, {}), _jsx(HowItWorks, {}), _jsx(Features, {}), _jsx(FinalCTA, {}), _jsx(Footer, {})] }));
 }
 // ── Main App Router ─────────────────────────────────────────────────────────
+function PublicOnlyRoute({ children }) {
+    const token = localStorage.getItem("token");
+    if (token) {
+        return _jsx(Navigate, { to: "/dashboard/inicio", replace: true });
+    }
+    return children;
+}
+function AnimatedRoutes() {
+    const location = useLocation();
+    // Mantener la misma clave dentro de /dashboard/* para no desmontar el Dashboard completo al cambiar de sub-vista
+    const routeKey = location.pathname.startsWith("/dashboard") ? "/dashboard" : location.pathname;
+    return (_jsx("div", { className: "view-enter", style: { minHeight: "100%" }, children: _jsxs(Routes, { location: location, children: [_jsx(Route, { path: "/", element: _jsx(Landing, {}) }), _jsx(Route, { path: "/login", element: _jsx(PublicOnlyRoute, { children: _jsx(Login, {}) }) }), _jsx(Route, { path: "/registro", element: _jsx(PublicOnlyRoute, { children: _jsx(Register, {}) }) }), _jsx(Route, { path: "/dashboard", element: _jsx(Dashboard, {}) }), _jsx(Route, { path: "/dashboard/*", element: _jsx(Dashboard, {}) }), _jsx(Route, { path: "*", element: _jsx(Navigate, { to: "/", replace: true }) })] }) }, routeKey));
+}
 export default function App() {
-    return (_jsx(BrowserRouter, { children: _jsxs(Routes, { children: [_jsx(Route, { path: "/", element: _jsx(Landing, {}) }), _jsx(Route, { path: "/login", element: _jsx(Login, {}) }), _jsx(Route, { path: "/registro", element: _jsx(Register, {}) }), _jsx(Route, { path: "/dashboard", element: _jsx(Dashboard, {}) })] }) }));
+    return (_jsx(BrowserRouter, { children: _jsx(AnimatedRoutes, {}) }));
 }

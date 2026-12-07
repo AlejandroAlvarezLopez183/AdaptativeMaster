@@ -1,13 +1,17 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useState } from 'react';
-export function ConfigCuenta({ user, onBack }) {
+import { auth } from '@adaptativemaster/shared';
+export function ConfigCuenta({ user, onBack, onUpdateUser }) {
     const [nombre, setNombre] = useState(user?.nombre || '');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [success, setSuccess] = useState(false);
     const handleSave = async () => {
-        if (!nombre.trim())
+        const nombreLimpio = nombre.trim();
+        if (nombreLimpio.length < 2) {
+            setError('El nombre debe tener al menos 2 caracteres.');
             return;
+        }
         setLoading(true);
         setError('');
         setSuccess(false);
@@ -15,6 +19,9 @@ export function ConfigCuenta({ user, onBack }) {
             const token = localStorage.getItem('token');
             if (!token)
                 throw new Error("No autenticado");
+            const updatedUser = await auth.updatePerfil({ nombre: nombreLimpio }, token);
+            if (onUpdateUser)
+                onUpdateUser(updatedUser);
             setSuccess(true);
             setTimeout(() => setSuccess(false), 3000);
         }

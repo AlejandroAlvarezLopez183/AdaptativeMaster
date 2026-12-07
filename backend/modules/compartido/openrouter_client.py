@@ -13,6 +13,7 @@ import asyncio
 import json
 import logging
 import re
+import time
 from typing import Any
 
 import httpx
@@ -267,16 +268,21 @@ async def chat_completion(
     max_tokens: int = 1500,
     response_format: dict | None = None,
     max_attempts: int = 4,
+    max_total_seconds: float = 55.0,
 ) -> str:
     """
     Llama a OpenRouter usando exclusivamente modelos gratuitos (`openrouter/free`).
     Si el proveedor gratuito elegido al azar está saturado o devuelve vacío,
-    reintenta automáticamente hasta `max_attempts` veces.
+    reintenta automáticamente hasta `max_attempts` veces dentro de un presupuesto total de tiempo.
     """
     models = _resolve_free_models(model_key)
+    deadline = time.monotonic() + max_total_seconds
 
     async with httpx.AsyncClient() as client:
         for attempt in range(1, max_attempts + 1):
+            if attempt > 1 and time.monotonic() >= deadline:
+                logger.warning(f"[OpenRouter] Presupuesto de tiempo ({max_total_seconds}s) agotado antes del intento {attempt}.")
+                break
             result = await _call_openrouter(
                 client=client,
                 models=models,
@@ -289,7 +295,7 @@ async def chat_completion(
             if result is not None:
                 return result
 
-            if attempt < max_attempts:
+            if attempt < max_attempts and time.monotonic() < deadline:
                 await asyncio.sleep(0.4 * attempt)
 
     raise RuntimeError(
@@ -304,18 +310,23 @@ async def chat_completion_json(
     temperature: float = 0.3,
     max_tokens: int = 8000,
     max_attempts: int = 5,
+    max_total_seconds: float = 75.0,
 ) -> dict:
     """
     Solicita y parsea JSON válido usando exclusivamente modelos gratuitos (`openrouter/free`).
     - Intento 1: envía `response_format={"type": "json_object"}` y `reasoning.exclude=True`.
     - Intentos siguientes: si el proveedor gratuito devuelve vacío (ej. modelos nemotron) o
-      JSON inválido, reintenta sin restricciones de `response_format` ni `reasoning`.
+      JSON inválido, reintenta sin restricciones dentro del presupuesto `max_total_seconds`.
     """
     models = _resolve_free_models(model_key)
     last_error: Exception | None = None
+    deadline = time.monotonic() + max_total_seconds
 
     async with httpx.AsyncClient() as client:
         for attempt in range(1, max_attempts + 1):
+            if attempt > 1 and time.monotonic() >= deadline:
+                logger.warning(f"[OpenRouter] Presupuesto de tiempo JSON ({max_total_seconds}s) agotado antes del intento {attempt}.")
+                break
             fmt = {"type": "json_object"} if attempt == 1 else None
             raw = await _call_openrouter(
                 client=client,

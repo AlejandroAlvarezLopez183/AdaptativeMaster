@@ -24,28 +24,34 @@ export function OrdenarGame({ datos, onComplete }) {
         setEsCorrecto(esOk);
         setVerificado(true);
         setTimeout(() => {
-            onComplete(esOk ? 300 : 50);
-        }, 2000);
+            onComplete(esOk ? 300 : 0);
+        }, 1800);
     };
-    return (_jsxs("div", { style: { display: "flex", flexDirection: "column", gap: 20, width: "100%", maxWidth: 680, margin: "0 auto" }, children: [_jsx("div", { style: { textAlign: "center" }, children: _jsx("p", { style: { color: "#8FA8AA", fontSize: 14, margin: 0 }, children: "Arrastra los fragmentos para ordenarlos correctamente" }) }), _jsx("div", { style: { display: "flex", flexDirection: "column", gap: 8 }, children: items.map((itemIdx, pos) => {
+    return (_jsxs("div", { style: { display: "flex", flexDirection: "column", gap: 20, width: "100%", maxWidth: 680, margin: "0 auto" }, children: [_jsx("div", { style: { textAlign: "center" }, children: _jsx("p", { style: { color: "#64748B", fontSize: 14, margin: 0 }, children: "Arrastra los fragmentos para ordenarlos en la secuencia correcta" }) }), _jsx("div", { style: { display: "flex", flexDirection: "column", gap: 10 }, children: items.map((itemIdx, pos) => {
                     const isCorrect = verificado && orden_correcto[pos] === itemIdx;
                     const isWrong = verificado && orden_correcto[pos] !== itemIdx;
                     return (_jsxs("div", { draggable: !verificado, onDragStart: () => handleDragStart(pos), onDragOver: (e) => handleDragOver(e, pos), onDragEnd: handleDragEnd, style: {
-                            background: isCorrect ? "rgba(69,200,147,0.12)" : isWrong ? "rgba(242,99,123,0.12)" : dragIndex === pos ? "rgba(232,185,74,0.15)" : "rgba(23,60,62,0.5)",
-                            border: `2px solid ${isCorrect ? "#45C893" : isWrong ? "#F2637B" : dragIndex === pos ? "#E8B94A" : "rgba(245,243,238,0.1)"}`,
-                            borderRadius: 12, padding: "14px 20px",
-                            display: "flex", alignItems: "center", gap: 16,
+                            background: isCorrect ? "#ECFDF5" : isWrong ? "#FEF2F2" : dragIndex === pos ? "#EFF6FF" : "#F8FAFC",
+                            border: `1.5px solid ${isCorrect ? "#059669" : isWrong ? "#DC2626" : dragIndex === pos ? "#2563EB" : "#CBD5E1"}`,
+                            borderRadius: 10, padding: "14px 18px",
+                            display: "flex", alignItems: "center", gap: 14,
                             cursor: verificado ? "default" : "grab",
-                            transition: "all 0.2s",
+                            transition: "all 0.15s ease",
                             userSelect: "none",
-                        }, children: [_jsx("span", { style: { color: "#8FA8AA", fontWeight: 700, minWidth: 24 }, children: pos + 1 }), _jsx("code", { style: {
+                        }, children: [_jsx("span", { style: {
+                                    color: isCorrect ? "#059669" : isWrong ? "#DC2626" : "#64748B",
+                                    fontWeight: 700,
+                                    minWidth: 24,
+                                    fontSize: 13
+                                }, children: pos + 1 }), _jsx("code", { style: {
                                     fontFamily: "'Fira Code', 'Courier New', monospace",
-                                    fontSize: 14, color: isCorrect ? "#45C893" : isWrong ? "#F2637B" : "#F5F3EE",
+                                    fontSize: 13.5,
+                                    color: isCorrect ? "#065F46" : isWrong ? "#991B1B" : "#0F172A",
                                     flex: 1, lineHeight: 1.5
-                                }, children: fragmentos[itemIdx] }), !verificado && _jsx("span", { style: { color: "#8FA8AA", fontSize: 18 }, children: "\u283F" }), isCorrect && _jsx("span", {}), isWrong && _jsx("span", {})] }, itemIdx));
-                }) }), verificado ? (_jsx("div", { style: { textAlign: "center", color: esCorrecto ? "#45C893" : "#F2637B", fontWeight: 700, fontSize: 18 }, children: esCorrecto ? " ¡Orden perfecto!" : " Orden incorrecto. ¡Sigue practicando!" })) : (_jsx("button", { onClick: handleVerificar, style: {
-                    background: "#E8B94A", color: "#0F2A2E", border: "none", borderRadius: 12,
-                    padding: "14px 48px", fontSize: 16, fontWeight: 700, cursor: "pointer",
-                    alignSelf: "center", transition: "transform 0.2s"
-                }, onMouseEnter: e => e.currentTarget.style.transform = "scale(1.03)", onMouseLeave: e => e.currentTarget.style.transform = "scale(1)", children: "Verificar Orden \u2192" }))] }));
+                                }, children: fragmentos[itemIdx] }), !verificado && _jsx("span", { style: { color: "#94A3B8", fontSize: 18 }, children: "\u283F" }), isCorrect && _jsx("span", { style: { color: "#059669", fontWeight: 700 }, children: "\u2713" }), isWrong && _jsx("span", { style: { color: "#DC2626", fontWeight: 700 }, children: "\u2715" })] }, itemIdx));
+                }) }), verificado ? (_jsx("div", { style: { textAlign: "center", color: esCorrecto ? "#059669" : "#DC2626", fontWeight: 700, fontSize: 16 }, children: esCorrecto ? "¡Orden perfecto!" : "Orden incorrecto. Inténtalo de nuevo." })) : (_jsx("button", { onClick: handleVerificar, style: {
+                    background: "#0F172A", color: "#FFFFFF", border: "none", borderRadius: 10,
+                    padding: "12px 36px", fontSize: 14, fontWeight: 600, cursor: "pointer",
+                    alignSelf: "center", transition: "all 0.15s ease"
+                }, onMouseEnter: e => e.currentTarget.style.background = "#1E293B", onMouseLeave: e => e.currentTarget.style.background = "#0F172A", children: "Verificar orden \u2192" }))] }));
 }

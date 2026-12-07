@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { auth } from '@adaptativemaster/shared';
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const notice = (location.state as { notice?: string } | null)?.notice || '';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -15,9 +17,9 @@ export default function Login() {
     setError('');
     
     try {
-      const { access_token } = await auth.login(email, password);
+      const { access_token } = await auth.login(email.trim(), password);
       localStorage.setItem('token', access_token);
-      navigate('/dashboard');
+      navigate('/dashboard/inicio');
     } catch (err: any) {
       setError(err.message || 'Error al iniciar sesión');
     } finally {
@@ -54,6 +56,12 @@ export default function Login() {
             Ingresa a tu cuenta para continuar con tu ruta de estudio.
           </p>
         </div>
+
+        {notice && !error && (
+          <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', color: '#065F46', padding: '12px 14px', borderRadius: '8px', marginBottom: '20px', fontSize: '13px', fontWeight: 500 }}>
+            {notice}
+          </div>
+        )}
 
         {error && (
           <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#DC2626', padding: '12px 14px', borderRadius: '8px', marginBottom: '20px', fontSize: '13px' }}>

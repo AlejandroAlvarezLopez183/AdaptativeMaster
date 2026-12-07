@@ -27,14 +27,14 @@ export function ProgresoView() {
         fetchProgreso();
     }, []);
     if (loading) {
-        return (_jsx("div", { style: { color: "#64748B", textAlign: "center", padding: "60px 0", fontSize: 14 }, children: "Cargando tu progreso..." }));
+        return (_jsxs("div", { style: { maxWidth: '960px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 18 }, children: [_jsx("div", { className: "skeleton-box", style: { height: 34, width: 220 } }), _jsx("div", { className: "skeleton-box", style: { height: 110, width: '100%' } }), _jsxs("div", { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }, children: [_jsx("div", { className: "skeleton-box", style: { height: 108 } }), _jsx("div", { className: "skeleton-box", style: { height: 108 } }), _jsx("div", { className: "skeleton-box", style: { height: 108 } })] }), _jsx("div", { className: "skeleton-box", style: { height: 190, width: '100%' } })] }));
     }
     if (error) {
         return (_jsx("div", { style: { color: "#DC2626", background: "#FEF2F2", border: "1px solid #FECACA", padding: 16, borderRadius: 8, textAlign: "center", margin: "20px auto", maxWidth: 400 }, children: error }));
     }
     const rachaActual = data?.racha?.dias_actuales || 0;
     const xpTotal = data?.xp_total || 0;
-    const leccionesCompletadas = data?.ultimos_xp?.filter(x => x.motivo.includes("Lección")).length || 0;
+    const leccionesCompletadas = data?.lecciones_completadas_total ?? 0;
     const stats = [
         {
             label: "Racha actual",

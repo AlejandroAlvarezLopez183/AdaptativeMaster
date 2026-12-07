@@ -1,10 +1,23 @@
-import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { useState } from "react";
-import { progresoClient } from '@adaptativemaster/shared';
+import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
+import { useEffect, useState } from "react";
+import { iaClient, progresoClient } from '@adaptativemaster/shared';
 import { EmparejadorGame } from "./Minijuegos/EmparejadorGame";
 import { VerdaderoFalsoGame } from "./Minijuegos/VerdaderoFalsoGame";
 import { RellenarGame } from "./Minijuegos/RellenarGame";
 import { OrdenarGame } from "./Minijuegos/OrdenarGame";
+function hasValidDatos(tipo, data) {
+    if (!data || typeof data !== "object")
+        return false;
+    if (tipo === "EMPAREJAR")
+        return Array.isArray(data.pares) && data.pares.length >= 2;
+    if (tipo === "VERDADERO_FALSO")
+        return Array.isArray(data.preguntas) && data.preguntas.length >= 2;
+    if (tipo === "RELLENAR")
+        return Array.isArray(data.ejercicios) && data.ejercicios.length >= 2;
+    if (tipo === "ORDENAR")
+        return Array.isArray(data.fragmentos) && data.fragmentos.length >= 3;
+    return false;
+}
 const TIPO_META = {
     EMPAREJAR: { nombre: "Batalla de Conceptos", descripcion: "Empareja cada término con su definición correcta." },
     VERDADERO_FALSO: { nombre: "¿Verdadero o Falso?", descripcion: "Evalúa con agilidad si las siguientes afirmaciones son ciertas." },
@@ -45,16 +58,80 @@ const DEMO_DATA = {
     },
 };
 export function MinijuegoView({ leccionId, onBack, onComplete, tipoMinijuego, datosMinijuego, titulo }) {
+    const initialTipo = tipoMinijuego || "EMPAREJAR";
+    const initialValid = hasValidDatos(initialTipo, datosMinijuego);
+    const [tipo, setTipo] = useState(initialTipo);
+    const [datos, setDatos] = useState(initialValid ? datosMinijuego : null);
+    const [tituloActivo, setTituloActivo] = useState(titulo || TIPO_META[initialTipo].nombre);
+    const [loadingDatos, setLoadingDatos] = useState(!initialValid && Boolean(leccionId));
+    const [errorDatos, setErrorDatos] = useState("");
     const [gameStarted, setGameStarted] = useState(false);
     const [finalScore, setFinalScore] = useState(null);
     const [victory, setVictory] = useState(false);
-    const tipo = tipoMinijuego || "EMPAREJAR";
-    const datos = datosMinijuego || DEMO_DATA[tipo];
-    const meta = TIPO_META[tipo];
+    const cargarMinijuegoIA = async () => {
+        if (!leccionId) {
+            setDatos(DEMO_DATA[initialTipo]);
+            setLoadingDatos(false);
+            return;
+        }
+        const token = localStorage.getItem("token");
+        if (!token) {
+            setErrorDatos("No hay sesión activa.");
+            setLoadingDatos(false);
+            return;
+        }
+        setLoadingDatos(true);
+        setErrorDatos("");
+        try {
+            const res = await iaClient.generarMinijuegoLeccion(leccionId, token);
+            const tipoRes = res.tipo_minijuego || initialTipo;
+            setTipo(TIPO_META[tipoRes] ? tipoRes : initialTipo);
+            setDatos(res.datos_minijuego);
+            if (res.titulo)
+                setTituloActivo(res.titulo);
+        }
+        catch (err) {
+            setErrorDatos(err.message || "No se pudo generar la práctica interactiva. Intenta de nuevo.");
+        }
+        finally {
+            setLoadingDatos(false);
+        }
+    };
+    useEffect(() => {
+        if (!initialValid && leccionId) {
+            cargarMinijuegoIA();
+        }
+        else if (!initialValid && !leccionId) {
+            setDatos(DEMO_DATA[initialTipo]);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [leccionId]);
+    const meta = TIPO_META[tipo] || TIPO_META.EMPAREJAR;
     const handleComplete = (score) => {
         setFinalScore(score);
         setVictory(score > 0);
     };
+    if (loadingDatos) {
+        return (_jsxs("div", { className: "animate-fade-in", style: {
+                display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+                height: "100%", padding: "80px 20px", textAlign: "center", fontFamily: "'Open Sans', system-ui, sans-serif"
+            }, children: [_jsx("div", { style: {
+                        width: 40, height: 40, border: "3px solid #E2E8F0", borderTopColor: "#2563EB",
+                        borderRadius: "50%", animation: "spin 0.8s linear infinite", marginBottom: 16
+                    } }), _jsx("style", { children: `@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }` }), _jsx("p", { style: { margin: "0 0 6px", fontSize: 16, fontWeight: 700, color: "#0F172A" }, children: "Preparando tu pr\u00E1ctica interactiva con IA..." }), _jsxs("p", { style: { margin: 0, fontSize: 13.5, color: "#64748B" }, children: ["Generando ejercicios espec\u00EDficos para ", _jsx("strong", { children: tituloActivo }), "."] })] }));
+    }
+    if (errorDatos || !datos) {
+        return (_jsxs("div", { className: "animate-fade-in", style: {
+                maxWidth: 480, margin: "60px auto", background: "#FFFFFF", border: "1px solid #E2E8F0",
+                borderRadius: 16, padding: "36px 28px", textAlign: "center", fontFamily: "'Open Sans', system-ui, sans-serif"
+            }, children: [_jsx("p", { style: { color: "#DC2626", fontSize: 15, fontWeight: 600, margin: "0 0 16px" }, children: errorDatos || "No se pudieron cargar los ejercicios del minijuego." }), _jsxs("div", { style: { display: "flex", gap: 10, justifyContent: "center" }, children: [_jsx("button", { onClick: onBack, style: {
+                                background: "#FFFFFF", color: "#475569", border: "1px solid #CBD5E1",
+                                padding: "9px 18px", borderRadius: 8, fontSize: 13.5, fontWeight: 600, cursor: "pointer"
+                            }, children: "Volver a la ruta" }), _jsx("button", { onClick: cargarMinijuegoIA, style: {
+                                background: "#2563EB", color: "#FFFFFF", border: "none",
+                                padding: "9px 18px", borderRadius: 8, fontSize: 13.5, fontWeight: 600, cursor: "pointer"
+                            }, children: "Reintentar" })] })] }));
+    }
     // Pantalla de victoria/derrota
     if (finalScore !== null) {
         return (_jsx("div", { className: "animate-fade-in", style: {
@@ -82,16 +159,25 @@ export function MinijuegoView({ leccionId, onBack, onComplete, tipoMinijuego, da
                         }, children: victory ? (_jsx("svg", { width: "28", height: "28", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.5", strokeLinecap: "round", strokeLinejoin: "round", children: _jsx("polyline", { points: "20 6 9 17 4 12" }) })) : (_jsxs("svg", { width: "28", height: "28", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.5", strokeLinecap: "round", strokeLinejoin: "round", children: [_jsx("line", { x1: "18", y1: "6", x2: "6", y2: "18" }), _jsx("line", { x1: "6", y1: "6", x2: "18", y2: "18" })] })) }), _jsx("h1", { style: {
                             fontSize: 24, margin: "0 0 8px", fontWeight: 700,
                             color: "#0F172A"
-                        }, children: victory ? "¡Práctica superada!" : "¡Sigue practicando!" }), _jsxs("p", { style: { color: "#64748B", fontSize: 15, margin: "0 0 28px" }, children: ["Puntuaci\u00F3n obtenida: ", _jsxs("strong", { style: { color: "#0F172A" }, children: [finalScore, " XP"] })] }), _jsxs("div", { style: { display: "flex", gap: 12, justifyContent: "center" }, children: [!victory && (_jsx("button", { onClick: onBack, style: {
-                                    background: "#FFFFFF", color: "#475569",
-                                    border: "1px solid #CBD5E1", borderRadius: 8,
-                                    padding: "10px 20px", fontSize: 14, fontWeight: 600, cursor: "pointer"
-                                }, children: "Volver" })), _jsx("button", { onClick: async () => {
-                                    if (victory && leccionId) {
+                        }, children: victory ? "¡Práctica superada!" : "¡Sigue practicando!" }), _jsxs("p", { style: { color: "#64748B", fontSize: 15, margin: "0 0 28px" }, children: ["Puntuaci\u00F3n obtenida: ", _jsxs("strong", { style: { color: "#0F172A" }, children: [finalScore, " XP"] })] }), _jsxs("div", { style: { display: "flex", gap: 12, justifyContent: "center" }, children: [!victory && (_jsxs(_Fragment, { children: [_jsx("button", { onClick: () => { setFinalScore(null); setVictory(false); }, style: {
+                                            background: "#2563EB", color: "#FFFFFF",
+                                            border: "none", borderRadius: 8,
+                                            padding: "10px 20px", fontSize: 14, fontWeight: 600, cursor: "pointer"
+                                        }, children: "Reintentar" }), _jsx("button", { onClick: onBack, style: {
+                                            background: "#FFFFFF", color: "#475569",
+                                            border: "1px solid #CBD5E1", borderRadius: 8,
+                                            padding: "10px 20px", fontSize: 14, fontWeight: 600, cursor: "pointer"
+                                        }, children: "Volver" })] })), victory && (_jsx("button", { onClick: async () => {
+                                    if (leccionId) {
                                         const token = localStorage.getItem('token');
                                         if (token) {
+                                            const xpReal = Math.max(25, Math.min(300, finalScore));
+                                            const puntajeReal = Math.max(60, Math.min(100, Math.round((finalScore / 300) * 100)));
                                             try {
-                                                await progresoClient.completarLeccion(leccionId, token);
+                                                await progresoClient.completarLeccion(leccionId, token, {
+                                                    puntaje: puntajeReal,
+                                                    xp: xpReal,
+                                                });
                                             }
                                             catch (e) {
                                                 console.error(e);
@@ -103,7 +189,7 @@ export function MinijuegoView({ leccionId, onBack, onComplete, tipoMinijuego, da
                                     background: "#0F172A", color: "#FFFFFF", border: "none", borderRadius: 8,
                                     padding: "10px 24px", fontSize: 14, fontWeight: 600, cursor: "pointer",
                                     transition: "all 0.15s ease"
-                                }, children: "Continuar la ruta \u2192" })] })] }) }));
+                                }, children: "Continuar la ruta \u2192" }))] })] }) }));
     }
     // Pantalla de presentación del minijuego
     if (!gameStarted) {
@@ -127,7 +213,7 @@ export function MinijuegoView({ leccionId, onBack, onComplete, tipoMinijuego, da
                                 fontWeight: 600,
                                 textTransform: "uppercase",
                                 marginBottom: 16
-                            }, children: "Pr\u00E1ctica interactiva" }), _jsx("h1", { style: { fontSize: 24, color: "#0F172A", margin: "0 0 10px", fontWeight: 700 }, children: titulo || meta.nombre }), _jsx("p", { style: { color: "#64748B", fontSize: 14, margin: "0 0 28px", lineHeight: 1.5 }, children: meta.descripcion }), _jsx("button", { onClick: () => setGameStarted(true), style: {
+                            }, children: "Pr\u00E1ctica interactiva" }), _jsx("h1", { style: { fontSize: 24, color: "#0F172A", margin: "0 0 10px", fontWeight: 700 }, children: tituloActivo || meta.nombre }), _jsx("p", { style: { color: "#64748B", fontSize: 14, margin: "0 0 28px", lineHeight: 1.5 }, children: meta.descripcion }), _jsx("button", { onClick: () => setGameStarted(true), style: {
                                 background: "#0F172A", color: "#FFFFFF", border: "none", borderRadius: 8,
                                 padding: "12px 36px", fontSize: 14, fontWeight: 600, cursor: "pointer",
                                 transition: "all 0.15s ease"
@@ -142,7 +228,7 @@ export function MinijuegoView({ leccionId, onBack, onComplete, tipoMinijuego, da
                             background: "#F1F5F9", border: "none", color: "#475569", cursor: "pointer",
                             width: 32, height: 32, borderRadius: 8, display: "flex", alignItems: "center",
                             justifyContent: "center", fontSize: 14, fontWeight: 700
-                        }, children: "\u2190" }), _jsxs("div", { children: [_jsx("div", { style: { fontSize: 11, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.04em", fontWeight: 600 }, children: "Pr\u00E1ctica interactiva" }), _jsx("div", { style: { fontSize: 18, color: "#0F172A", fontWeight: 700 }, children: titulo || meta.nombre })] })] }), _jsxs("div", { style: {
+                        }, children: "\u2190" }), _jsxs("div", { children: [_jsx("div", { style: { fontSize: 11, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.04em", fontWeight: 600 }, children: "Pr\u00E1ctica interactiva" }), _jsx("div", { style: { fontSize: 18, color: "#0F172A", fontWeight: 700 }, children: tituloActivo || meta.nombre })] })] }), _jsxs("div", { style: {
                     background: "#FFFFFF", border: "1px solid #E2E8F0",
                     borderRadius: 14, padding: "32px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)"
                 }, children: [tipo === "EMPAREJAR" && (_jsx(EmparejadorGame, { datos: datos, onComplete: handleComplete })), tipo === "VERDADERO_FALSO" && (_jsx(VerdaderoFalsoGame, { datos: datos, onComplete: handleComplete })), tipo === "RELLENAR" && (_jsx(RellenarGame, { datos: datos, onComplete: handleComplete })), tipo === "ORDENAR" && (_jsx(OrdenarGame, { datos: datos, onComplete: handleComplete }))] })] }));

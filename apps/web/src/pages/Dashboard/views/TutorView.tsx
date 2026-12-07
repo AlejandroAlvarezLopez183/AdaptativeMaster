@@ -1247,7 +1247,7 @@ export function TutorView({
                     width: "100%",
                   }}
                 >
-                  <div className="markdown-content">
+                  <div className={msg.rol === "user" ? "markdown-content user-markdown-bubble" : "markdown-content"}>
                     <ReactMarkdown
                       remarkPlugins={[remarkGfm, remarkMath]}
                       rehypePlugins={[rehypeKatex]}
