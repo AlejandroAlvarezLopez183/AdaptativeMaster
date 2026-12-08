@@ -3,9 +3,26 @@
 
 // En Vite, process.env no existe (usa import.meta.env), así que para compatibilidad
 // con el package compartido proveeremos un default fuerte para dev.
-const getBaseUrl = () => {
+const normalizeApiUrl = (rawUrl: string): string => {
+    const trimmed = rawUrl.trim().replace(/\/+$/, "");
+    return trimmed.endsWith("/api") ? trimmed : `${trimmed}/api`;
+};
+
+const getEnvApiUrl = (): string | null => {
+    const viteEnv = (import.meta as any)?.env?.VITE_API_URL;
+    if (typeof viteEnv === "string" && viteEnv.trim()) {
+        return normalizeApiUrl(viteEnv);
+    }
     if (typeof process !== "undefined" && process.env && process.env.API_BASE_URL) {
-        return process.env.API_BASE_URL;
+        return normalizeApiUrl(process.env.API_BASE_URL);
+    }
+    return null;
+};
+
+const getBaseUrl = () => {
+    const envUrl = getEnvApiUrl();
+    if (envUrl) {
+        return envUrl;
     }
     if (typeof window !== "undefined" && window.location) {
         const { protocol, hostname, port } = window.location;
@@ -20,6 +37,10 @@ const getBaseUrl = () => {
 const API_BASE_URL = getBaseUrl();
 
 export function getWsBaseUrl(): string {
+  const envUrl = getEnvApiUrl();
+  if (envUrl) {
+    return envUrl.replace(/^http:/i, "ws:").replace(/^https:/i, "wss:");
+  }
   if (typeof window !== "undefined" && window.location) {
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     const host = window.location.hostname;
