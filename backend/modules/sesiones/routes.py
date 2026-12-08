@@ -538,7 +538,7 @@ async def websocket_sala(
                     **duelo_state,
                 })
 
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, RuntimeError):
         leaving = manager.disconnect(websocket, sesion_id)
         if leaving:
             async with async_session() as db:

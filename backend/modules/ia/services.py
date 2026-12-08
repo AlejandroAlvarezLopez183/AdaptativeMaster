@@ -70,19 +70,19 @@ async def obtener_leccion_de_usuario(
     return leccion
 
 def _calcular_alcance_por_nivel(nivel_raw: str) -> dict[str, Any]:
-    """Determina la profundidad del temario (módulos y casillas) según el nivel elegido."""
+    """Determina la profundidad real del temario (módulos y casillas) según el nivel elegido."""
     norm = (nivel_raw or "").strip().lower()
     if norm in ("avanzado", "experto", "profesional", "advanced"):
         return {
             "nivel_label": "Avanzado",
             "modulos_rango": "7 a 8",
             "lecciones_por_modulo": "4 a 5",
-            "total_rango": "32 a 40",
+            "total_rango": "30 a 36",
             "enfoque_nivel": (
                 "Nivel profesional avanzado: omite lo básico y profundiza en arquitectura, "
                 "funcionamiento interno, optimización, seguridad, escalabilidad, trade-offs y casos reales de producción."
             ),
-            "max_tokens": 12000,
+            "max_tokens": 11000,
         }
     if norm in ("bases", "intermedio", "intermediate"):
         return {
@@ -94,7 +94,7 @@ def _calcular_alcance_por_nivel(nivel_raw: str) -> dict[str, Any]:
                 "Nivel intermedio completo: repasa brevemente bases clave y profundiza en patrones aplicados, "
                 "estructuras reales, manejo de errores, integraciones y resolución práctica de problemas."
             ),
-            "max_tokens": 9000,
+            "max_tokens": 8500,
         }
     return {
         "nivel_label": "Principiante",
@@ -105,7 +105,7 @@ def _calcular_alcance_por_nivel(nivel_raw: str) -> dict[str, Any]:
             "Nivel principiante desde cero: cimientos claros, terminología esencial, ejemplos guiados "
             "paso a paso y práctica progresiva sin asumir experiencia previa."
         ),
-        "max_tokens": 7000,
+        "max_tokens": 6500,
     }
 
 
@@ -379,15 +379,37 @@ async def eliminar_historial_chat(
     await db.commit()
 
 
+def _parsear_markdown_leccion(raw_text: str, fallback_query: str) -> tuple[str, str]:
+    """Extrae `VIDEO_QUERY:` (si existe) y el cuerpo Markdown limpio sin depender de JSON."""
+    texto = (raw_text or "").strip()
+    if texto.startswith("```markdown"):
+        texto = texto[len("```markdown"):].strip()
+        if texto.endswith("```"):
+            texto = texto[:-3].strip()
+    elif texto.startswith("```") and not texto.startswith("```json"):
+        texto = texto[3:].strip()
+        if texto.endswith("```"):
+            texto = texto[:-3].strip()
+
+    video_query = ""
+    lineas = texto.splitlines()
+    if lineas and lineas[0].strip().upper().startswith("VIDEO_QUERY:"):
+        video_query = lineas[0].split(":", 1)[1].strip().strip('"').strip("'")
+        texto = "\n".join(lineas[1:]).strip()
+
+    return texto, (video_query or fallback_query)
+
+
 async def generar_contenido_leccion(
     db: AsyncSession,
     leccion_id: UUID,
     usuario_id: UUID | None = None
 ) -> models.Leccion:
     from modules.compartido.prompts import LECCION_CONTENT_GENERATION_PROMPT
-    from modules.compartido.openrouter_client import chat_completion_json
+    from modules.compartido.openrouter_client import chat_completion
     from modules.compartido.youtube_search import buscar_video_youtube_unico, limpiar_query_educativa
     from sqlalchemy.orm.attributes import flag_modified
+    import time
     
     # 1. Obtener la lección y validar pertenencia
     if usuario_id is not None:
@@ -413,7 +435,7 @@ async def generar_contenido_leccion(
         if not ruta:
             raise HTTPException(status_code=404, detail="Ruta no encontrada para esta lección")
 
-        # 2. Preparar el prompt
+        # 2. Preparar el prompt en Markdown puro (evita fallos de JSON con LaTeX/comillas)
         prompt = LECCION_CONTENT_GENERATION_PROMPT.format(
             tema_ruta=ruta.tema,
             titulo_leccion=leccion.titulo,
@@ -438,11 +460,12 @@ async def generar_contenido_leccion(
         base_video_query = limpiar_query_educativa(ruta.tema, leccion.titulo)
         keywords_tema = [ruta.tema, leccion.titulo]
 
-        llm_task = chat_completion_json(
+        t0 = time.monotonic()
+        llm_task = chat_completion(
             messages=[{"role": "user", "content": prompt}],
             model_key="ruta",
-            temperature=0.5,
-            max_tokens=4000,
+            temperature=0.45,
+            max_tokens=2600,
         )
         yt_task = buscar_video_youtube_unico(
             base_video_query,
@@ -455,8 +478,7 @@ async def generar_contenido_leccion(
         if isinstance(llm_result, Exception):
             raise HTTPException(status_code=500, detail=f"Error generando contenido de lección: {llm_result}")
 
-        contenido_generado = llm_result
-        video_query = str(contenido_generado.get("video_search_query") or "").strip() or base_video_query
+        teoria_md, video_query = _parsear_markdown_leccion(str(llm_result), base_video_query)
         video_encontrado = None if isinstance(yt_result, Exception) else yt_result
 
         # Si la búsqueda paralela inicial no halló video relevante, intentar con la query corta de la IA y luego con el tema general
@@ -476,17 +498,18 @@ async def generar_contenido_leccion(
         # 4. Actualizar la lección en DB (haciendo un merge con el contenido existente si lo hay)
         contenido_actual = dict(leccion.contenido) if leccion.contenido else {}
         
-        contenido_actual["teoria"] = contenido_generado.get("teoria", "")
+        contenido_actual["teoria"] = teoria_md
         contenido_actual["video_search_query"] = video_query
         contenido_actual["video_url"] = video_encontrado["video_url"] if video_encontrado else ""
         contenido_actual["video_titulo"] = video_encontrado["video_titulo"] if video_encontrado else ""
-        contenido_actual["recursos_extra"] = contenido_generado.get("recursos_extra", [])
+        contenido_actual["recursos_extra"] = contenido_actual.get("recursos_extra", [])
         
         leccion.contenido = contenido_actual
         flag_modified(leccion, "contenido")
 
         await db.commit()
         await db.refresh(leccion)
+        print(f"[IA] Lección '{leccion.titulo}' generada en {time.monotonic() - t0:.2f}s ({len(teoria_md)} chars)")
         
         return leccion
 
@@ -644,34 +667,74 @@ async def obtener_o_generar_examen_leccion(
             num_preguntas=num_preguntas,
         )
 
-        try:
-            examen_generado = await chat_completion_json(
-                messages=[{"role": "user", "content": prompt}],
-                model_key="ruta",
-                temperature=0.5,
-                max_tokens=2500,
+        def _parsear_preguntas_examen(examen_raw: Any) -> list[dict]:
+            if not isinstance(examen_raw, dict):
+                return []
+            raw_list = (
+                examen_raw.get("preguntas")
+                or examen_raw.get("questions")
+                or examen_raw.get("items")
+                or []
             )
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Error generando examen con IA: {e}")
-
-        raw_preguntas = examen_generado.get("preguntas", [])
-        preguntas_limpias: list[dict] = []
-        for p in raw_preguntas:
-            opciones = p.get("opciones", [])
-            if not p.get("pregunta") or not isinstance(opciones, list) or len(opciones) < 2:
-                continue
-            idx_corr = int(p.get("respuesta_correcta", 0))
-            if idx_corr < 0 or idx_corr >= len(opciones):
+            if not isinstance(raw_list, list):
+                return []
+            limpias: list[dict] = []
+            letras_map = {"a": 0, "b": 1, "c": 2, "d": 3}
+            for p in raw_list:
+                if not isinstance(p, dict):
+                    continue
+                texto_p = p.get("pregunta") or p.get("enunciado") or p.get("question")
+                opciones_raw = p.get("opciones") or p.get("alternativas") or p.get("options") or []
+                if not texto_p or not isinstance(opciones_raw, list) or len(opciones_raw) < 2:
+                    continue
+                opciones = [str(o).strip() for o in opciones_raw if str(o).strip()]
+                if len(opciones) < 2:
+                    continue
+                raw_corr = p.get("respuesta_correcta")
+                if raw_corr is None:
+                    raw_corr = p.get("correcta", p.get("indice_correcto", p.get("answer", 0)))
                 idx_corr = 0
-            preguntas_limpias.append({
-                "pregunta": str(p["pregunta"]).strip(),
-                "opciones": [str(o).strip() for o in opciones],
-                "respuesta_correcta": idx_corr,
-                "explicacion": str(p.get("explicacion", "")).strip(),
-            })
+                if isinstance(raw_corr, int):
+                    idx_corr = raw_corr
+                elif isinstance(raw_corr, str):
+                    s = raw_corr.strip()
+                    if s.isdigit():
+                        idx_corr = int(s)
+                    elif s.lower() in letras_map:
+                        idx_corr = letras_map[s.lower()]
+                    elif s in opciones:
+                        idx_corr = opciones.index(s)
+                if idx_corr < 0 or idx_corr >= len(opciones):
+                    idx_corr = 0
+                limpias.append({
+                    "pregunta": str(texto_p).strip(),
+                    "opciones": opciones[:4],
+                    "respuesta_correcta": idx_corr,
+                    "explicacion": str(p.get("explicacion") or p.get("justificacion") or "").strip(),
+                })
+            return limpias
+
+        preguntas_limpias: list[dict] = []
+        last_err: Exception | None = None
+        for intento in range(2):
+            try:
+                examen_generado = await chat_completion_json(
+                    messages=[{"role": "user", "content": prompt}],
+                    model_key="ruta",
+                    temperature=0.3 if intento == 0 else 0.2,
+                    max_tokens=2500,
+                )
+                preguntas_limpias = _parsear_preguntas_examen(examen_generado)
+                if preguntas_limpias:
+                    break
+                print(f"[IA] Examen intento {intento + 1} devolvió estructura inválida: keys={list(examen_generado.keys()) if isinstance(examen_generado, dict) else type(examen_generado)}")
+            except Exception as e:
+                last_err = e
+                print(f"[IA] Error generando examen intento {intento + 1}: {e}")
 
         if not preguntas_limpias:
-            raise HTTPException(status_code=500, detail="La IA no pudo estructurar preguntas válidas. Intenta de nuevo.")
+            detail = f"La IA no pudo estructurar preguntas válidas. Intenta de nuevo. ({last_err})" if last_err else "La IA no pudo estructurar preguntas válidas. Intenta de nuevo."
+            raise HTTPException(status_code=500, detail=detail)
 
         contenido_actual["examen"] = {"preguntas": preguntas_limpias}
         leccion.contenido = contenido_actual
@@ -724,46 +787,114 @@ MINIJUEGO_SCHEMAS = {
 
 
 def _normalizar_datos_minijuego(tipo: str, raw: Any) -> dict | None:
-    """Valida y normaliza la estructura JSON del minijuego según su tipo."""
+    """Valida y normaliza la estructura JSON del minijuego aceptando sinónimos comunes de claves."""
     if not isinstance(raw, dict):
         return None
-    # Por si el modelo envuelve la respuesta dentro de {"datos_minijuego": {...}}
-    data = raw.get("datos_minijuego") if isinstance(raw.get("datos_minijuego"), dict) else raw
+    # Por si el modelo envuelve la respuesta dentro de {"datos_minijuego": {...}} o {"data": {...}}
+    data = raw
+    for wrapper_key in ("datos_minijuego", "minijuego", "data", "contenido"):
+        if isinstance(raw.get(wrapper_key), dict):
+            data = raw[wrapper_key]
+            break
 
     if tipo == "EMPAREJAR":
+        raw_pares = (
+            data.get("pares")
+            or data.get("pairs")
+            or data.get("items")
+            or data.get("elementos")
+            or data.get("conceptos")
+            or []
+        )
+        if not isinstance(raw_pares, list):
+            return None
         pares = []
-        for p in data.get("pares", []):
-            if isinstance(p, dict) and p.get("termino") and p.get("definicion"):
+        for p in raw_pares:
+            if not isinstance(p, dict):
+                continue
+            termino = (
+                p.get("termino")
+                or p.get("concepto")
+                or p.get("term")
+                or p.get("titulo")
+                or p.get("clave")
+                or p.get("izquierda")
+            )
+            definicion = (
+                p.get("definicion")
+                or p.get("descripcion")
+                or p.get("definition")
+                or p.get("significado")
+                or p.get("valor")
+                or p.get("derecha")
+            )
+            if termino and definicion:
                 pares.append({
-                    "termino": str(p["termino"]).strip(),
-                    "definicion": str(p["definicion"]).strip(),
+                    "termino": str(termino).strip(),
+                    "definicion": str(definicion).strip(),
                 })
         return {"pares": pares} if len(pares) >= 2 else None
 
     if tipo == "VERDADERO_FALSO":
+        raw_qs = (
+            data.get("preguntas")
+            or data.get("afirmaciones")
+            or data.get("items")
+            or data.get("statements")
+            or []
+        )
+        if not isinstance(raw_qs, list):
+            return None
         preguntas = []
-        for q in data.get("preguntas", []):
-            if isinstance(q, dict) and q.get("afirmacion") and "es_verdad" in q:
-                es_v = q["es_verdad"]
+        for q in raw_qs:
+            if not isinstance(q, dict):
+                continue
+            afirmacion = (
+                q.get("afirmacion")
+                or q.get("enunciado")
+                or q.get("pregunta")
+                or q.get("frase")
+                or q.get("texto")
+            )
+            es_v = None
+            for k in ("es_verdad", "es_verdadero", "verdadero", "respuesta", "correcta", "is_true"):
+                if k in q:
+                    es_v = q[k]
+                    break
+            if afirmacion and es_v is not None:
                 if isinstance(es_v, str):
-                    es_v = es_v.strip().lower() in ("true", "verdadero", "si", "sí", "1")
+                    es_v = es_v.strip().lower() in ("true", "verdadero", "v", "si", "sí", "1")
                 preguntas.append({
-                    "afirmacion": str(q["afirmacion"]).strip(),
+                    "afirmacion": str(afirmacion).strip(),
                     "es_verdad": bool(es_v),
-                    "explicacion": str(q.get("explicacion", "")).strip(),
+                    "explicacion": str(q.get("explicacion") or q.get("justificacion") or "").strip(),
                 })
         return {"preguntas": preguntas} if len(preguntas) >= 2 else None
 
     if tipo == "RELLENAR":
+        raw_ejs = (
+            data.get("ejercicios")
+            or data.get("preguntas")
+            or data.get("items")
+            or data.get("frases")
+            or []
+        )
+        if not isinstance(raw_ejs, list):
+            return None
         ejercicios = []
-        for ej in data.get("ejercicios", []):
-            if not isinstance(ej, dict) or not ej.get("frase") or not ej.get("respuesta"):
+        for ej in raw_ejs:
+            if not isinstance(ej, dict):
                 continue
-            frase = str(ej["frase"]).strip()
-            resp = str(ej["respuesta"]).strip()
+            frase_raw = ej.get("frase") or ej.get("enunciado") or ej.get("oracion") or ej.get("texto") or ej.get("pregunta")
+            resp_raw = ej.get("respuesta") or ej.get("respuesta_correcta") or ej.get("correcta") or ej.get("solucion")
+            if not frase_raw or not resp_raw:
+                continue
+            frase = str(frase_raw).strip()
+            resp = str(resp_raw).strip()
             if "___" not in frase:
                 frase = f"{frase} ___"
-            opciones = [str(o).strip() for o in ej.get("opciones", []) if str(o).strip()]
+            opciones_raw = ej.get("opciones") or ej.get("alternativas") or ej.get("options") or []
+            opciones = [str(o).strip() for o in opciones_raw if str(o).strip()] if isinstance(opciones_raw, list) else []
             if resp not in opciones:
                 opciones.insert(0, resp)
             if len(opciones) >= 2:
@@ -775,10 +906,27 @@ def _normalizar_datos_minijuego(tipo: str, raw: Any) -> dict | None:
         return {"ejercicios": ejercicios} if len(ejercicios) >= 2 else None
 
     if tipo == "ORDENAR":
-        fragmentos = [str(f).strip() for f in data.get("fragmentos", []) if str(f).strip()]
+        raw_frags = (
+            data.get("fragmentos")
+            or data.get("pasos")
+            or data.get("elementos")
+            or data.get("items")
+            or data.get("bloques")
+            or []
+        )
+        if not isinstance(raw_frags, list):
+            return None
+        fragmentos = []
+        for f in raw_frags:
+            if isinstance(f, dict):
+                val = f.get("texto") or f.get("paso") or f.get("contenido") or f.get("fragmento")
+                if val:
+                    fragmentos.append(str(val).strip())
+            elif str(f).strip():
+                fragmentos.append(str(f).strip())
         if len(fragmentos) < 3:
             return None
-        orden = data.get("orden_correcto")
+        orden = data.get("orden_correcto") or data.get("orden") or data.get("order")
         expected_set = set(range(len(fragmentos)))
         if (
             not isinstance(orden, list)
@@ -854,22 +1002,34 @@ async def obtener_o_generar_minijuego_leccion(
             esquema_json=MINIJUEGO_SCHEMAS[tipo_minijuego],
         )
 
-        try:
-            raw_json = await chat_completion_json(
-                messages=[{"role": "user", "content": prompt}],
-                model_key="ruta",
-                temperature=0.55,
-                max_tokens=2500,
-            )
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Error generando minijuego con IA: {e}")
+        datos_limpios = None
+        last_err: Exception | None = None
+        for intento in range(2):
+            try:
+                raw_json = await chat_completion_json(
+                    messages=[{"role": "user", "content": prompt}],
+                    model_key="ruta",
+                    temperature=0.3 if intento == 0 else 0.2,
+                    max_tokens=2500,
+                )
+                datos_limpios = _normalizar_datos_minijuego(tipo_minijuego, raw_json)
+                if datos_limpios is not None:
+                    break
+                print(
+                    f"[IA] Minijuego {tipo_minijuego} intento {intento + 1} devolvió estructura inválida: "
+                    f"keys={list(raw_json.keys()) if isinstance(raw_json, dict) else type(raw_json)}"
+                )
+            except Exception as e:
+                last_err = e
+                print(f"[IA] Error generando minijuego {tipo_minijuego} intento {intento + 1}: {e}")
 
-        datos_limpios = _normalizar_datos_minijuego(tipo_minijuego, raw_json)
         if datos_limpios is None:
-            raise HTTPException(
-                status_code=500,
-                detail="La IA no devolvió datos válidos para el minijuego. Intenta de nuevo."
+            detail = (
+                f"La IA no devolvió datos válidos para el minijuego. Intenta de nuevo. ({last_err})"
+                if last_err
+                else "La IA no devolvió datos válidos para el minijuego. Intenta de nuevo."
             )
+            raise HTTPException(status_code=500, detail=detail)
 
         # 3. Guardar en caché dentro de leccion.contenido
         contenido_actual["tipo_minijuego"] = tipo_minijuego

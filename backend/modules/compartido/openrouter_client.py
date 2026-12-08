@@ -23,29 +23,89 @@ from modules.compartido.config import settings
 logger = logging.getLogger(__name__)
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+GOOGLE_AI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 FREE_ROUTER_ID = "openrouter/free"
 
-# Códigos HTTP reintentables (rate limit o saturación temporal de un proveedor gratuito)
-RETRIABLE_STATUS_CODES = {408, 429, 500, 502, 503, 504, 529}
+# Códigos HTTP reintentables (rate limit, créditos insuficientes, auth/cuota o saturación temporal)
+RETRIABLE_STATUS_CODES = {401, 402, 403, 408, 429, 500, 502, 503, 504, 529}
 
 
-def _get_headers() -> dict[str, str]:
-    """Cabeceras requeridas por OpenRouter."""
-    return {
-        "Authorization": f"Bearer {settings.ai_api_key}",
+def _get_base_url() -> str:
+    return (settings.ai_base_url or OPENROUTER_BASE_URL).rstrip("/")
+
+
+def _is_openrouter(base_url: str) -> bool:
+    return "openrouter.ai" in base_url.lower()
+
+
+def _get_headers(api_key: str, base_url: str) -> dict[str, str]:
+    """Cabeceras para Google AI Studio, Groq y OpenRouter."""
+    headers = {
+        "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
-        "HTTP-Referer": "https://adaptativemaster.com",
-        "X-Title": "Adaptative Master",
     }
+    if _is_openrouter(base_url):
+        headers["HTTP-Referer"] = "https://adaptativemaster.com"
+        headers["X-Title"] = "Adaptative Master"
+    return headers
 
 
-def _resolve_free_models(model_key: str) -> list[str]:
+def _build_provider_targets(model_key: str) -> list[dict[str, Any]]:
     """
-    Resuelve los modelos a usar garantizando que SIEMPRE sean 100% gratuitos.
-    - Si en `.env` está `openrouter/free` (por defecto), devuelve `["openrouter/free"]`.
-    - Si en `.env` hay un modelo específico terminado en `:free`, devuelve
-      `[preferido, "openrouter/free"]` para que OpenRouter haga fallback nativo en 1 sola llamada.
-    - Si por error alguien configura un modelo de pago (sin `:free`), lo bloquea y usa `openrouter/free`.
+    Construye la cadena anti-bloqueo de proveedores ordenados por prioridad:
+    1. Google AI Studio (si GOOGLE_AI_API_KEY está configurado)
+    2. Groq (si GROQ_API_KEY está configurado)
+    3. OpenRouter (si AI_API_KEY está configurado): primero modelos rápidos, luego `openrouter/free`.
+    """
+    targets: list[dict[str, Any]] = []
+
+    if (settings.google_ai_api_key or "").strip():
+        targets.append({
+            "name": "Google AI Studio",
+            "base_url": GOOGLE_AI_BASE_URL,
+            "api_key": settings.google_ai_api_key.strip(),
+            "models": [(settings.google_ai_model or "gemini-3.5-flash-lite").strip()],
+        })
+
+    if (settings.groq_api_key or "").strip():
+        targets.append({
+            "name": "Groq",
+            "base_url": GROQ_BASE_URL,
+            "api_key": settings.groq_api_key.strip(),
+            "models": [(settings.groq_model or "llama-3.3-70b-versatile").strip()],
+        })
+
+    if (settings.ai_api_key or "").strip():
+        or_models = _resolve_models(model_key)
+        or_base = _get_base_url()
+        or_key = settings.ai_api_key.strip()
+        # Separar modelos principales de OpenRouter del último recurso `openrouter/free`
+        paid_or_specific = [m for m in or_models if m != FREE_ROUTER_ID]
+        if paid_or_specific:
+            targets.append({
+                "name": "OpenRouter",
+                "base_url": or_base,
+                "api_key": or_key,
+                "models": paid_or_specific,
+            })
+        if FREE_ROUTER_ID in or_models or not paid_or_specific:
+            targets.append({
+                "name": "OpenRouter Free",
+                "base_url": or_base,
+                "api_key": or_key,
+                "models": [FREE_ROUTER_ID],
+            })
+
+    return targets
+
+
+def _resolve_models(model_key: str) -> list[str]:
+    """
+    Resuelve la lista ordenada de modelos (principal + fallbacks determinísticos).
+    - Si `AI_ALLOW_PAID_MODELS=true` (por defecto para demo rápida), respeta el modelo
+      configurado (ej. `google/gemini-2.0-flash-001`) seguido de `OPENROUTER_FALLBACK_MODELS`.
+    - Si `AI_ALLOW_PAID_MODELS=false`, filtra estrictamente a modelos `:free` o `openrouter/free`.
     """
     configured = (
         settings.openrouter_model_tutor
@@ -54,17 +114,27 @@ def _resolve_free_models(model_key: str) -> list[str]:
     )
     configured = (configured or "").strip()
 
-    if not configured or configured == FREE_ROUTER_ID:
-        return [FREE_ROUTER_ID]
+    fallbacks = [
+        m.strip()
+        for m in (settings.openrouter_fallback_models or "").split(",")
+        if m.strip()
+    ]
 
-    if configured.endswith(":free"):
-        return [configured, FREE_ROUTER_ID]
+    candidates: list[str] = []
+    for m in [configured, *fallbacks]:
+        if m and m not in candidates:
+            candidates.append(m)
 
-    logger.warning(
-        f"[OpenRouter] El modelo configurado '{configured}' no es gratuito (falta ':free'). "
-        f"Forzando '{FREE_ROUTER_ID}' para evitar cargos."
-    )
-    return [FREE_ROUTER_ID]
+    if not settings.ai_allow_paid_models:
+        free_only = [
+            m for m in candidates
+            if m == FREE_ROUTER_ID or m.endswith(":free")
+        ]
+        if not free_only:
+            free_only = [FREE_ROUTER_ID]
+        return free_only
+
+    return candidates or [FREE_ROUTER_ID]
 
 
 def _clean_thinking_artifacts(text: str) -> str:
@@ -170,9 +240,9 @@ def _extract_json(raw: str) -> dict:
     )
 
 
-async def _call_openrouter(
+async def _call_provider(
     client: httpx.AsyncClient,
-    models: list[str],
+    target: dict[str, Any],
     messages: list[dict],
     temperature: float,
     max_tokens: int,
@@ -180,50 +250,55 @@ async def _call_openrouter(
     include_reasoning_opt: bool = True,
 ) -> str | None:
     """
-    Ejecuta una petición a OpenRouter usando `openrouter/free` (o fallback nativo `models`).
-    Devuelve el contenido limpio o `None` si debe reintentarse.
+    Ejecuta una petición contra un proveedor compatible OpenAI (Google AI Studio, Groq u OpenRouter).
+    Devuelve el contenido limpio o `None` si debe hacerse failover al siguiente proveedor.
     """
-    # Los modelos gratuitos de razonamiento consumen parte de `max_tokens` pensando en silencio;
-    # garantizamos un piso de 2048 tokens y esfuerzo de razonamiento bajo para no truncar respuestas.
-    effective_max_tokens = max(max_tokens, 2048)
+    provider_name: str = target["name"]
+    base_url: str = target["base_url"]
+    api_key: str = target["api_key"]
+    models: list[str] = target["models"]
+
+    # Garantizar piso de 2048 tokens cuando se usa el router gratuito con modelos de razonamiento
+    effective_max_tokens = max(max_tokens, 2048) if (FREE_ROUTER_ID in models) else max_tokens
 
     payload: dict[str, Any] = {
         "messages": messages,
         "temperature": temperature,
         "max_tokens": effective_max_tokens,
     }
-    if include_reasoning_opt:
-        # Pedir a OpenRouter que minimice y excluya tokens de razonamiento interno de la salida visible
+    if include_reasoning_opt and _is_openrouter(base_url) and models[0] == FREE_ROUTER_ID:
         payload["reasoning"] = {"effort": "low", "exclude": True}
+    elif "groq.com" in base_url.lower() and "gpt-oss" in models[0].lower():
+        payload["reasoning_effort"] = "low"
 
-    if len(models) == 1:
-        payload["model"] = models[0]
-    else:
-        payload["model"] = models[0]
+    payload["model"] = models[0]
+    if len(models) > 1 and _is_openrouter(base_url):
         payload["models"] = models
 
     if response_format:
         payload["response_format"] = response_format
 
+    t0 = time.monotonic()
     try:
-        req_timeout = 45.0 if effective_max_tokens > 4000 else 30.0
+        req_timeout = 30.0 if effective_max_tokens > 6000 else (24.0 if effective_max_tokens > 4000 else 18.0)
         response = await client.post(
-            f"{OPENROUTER_BASE_URL}/chat/completions",
-            headers=_get_headers(),
+            f"{base_url}/chat/completions",
+            headers=_get_headers(api_key, base_url),
             json=payload,
             timeout=req_timeout,
         )
 
         if response.status_code in RETRIABLE_STATUS_CODES:
             logger.warning(
-                f"[OpenRouter] HTTP {response.status_code} con {models}. Reintentando..."
+                f"[IA/{provider_name}] HTTP {response.status_code} con {models[0]} "
+                f"({response.text[:140]}). Activando failover al siguiente proveedor..."
             )
             return None
 
-        # Si algún proveedor gratuito rechaza `response_format` o `reasoning` con 400/404, permitir fallback
         if response.status_code in (400, 404):
             logger.warning(
-                f"[OpenRouter] HTTP {response.status_code} ({response.text[:180]}). Reintentando sin restricciones..."
+                f"[IA/{provider_name}] HTTP {response.status_code} ({response.text[:160]}). "
+                f"Activando failover..."
             )
             return None
 
@@ -231,7 +306,7 @@ async def _call_openrouter(
 
         data = response.json()
         if "error" in data and "choices" not in data:
-            logger.warning(f"[OpenRouter] Error en payload: {data['error']}. Reintentando...")
+            logger.warning(f"[IA/{provider_name}] Error en payload: {data['error']}. Failover...")
             return None
 
         used_model = data.get("model", models[0])
@@ -239,25 +314,30 @@ async def _call_openrouter(
 
         if not content or not str(content).strip():
             logger.warning(
-                f"[OpenRouter] El modelo gratuito '{used_model}' devolvió contenido vacío. Reintentando..."
+                f"[IA/{provider_name}] El modelo '{used_model}' devolvió contenido vacío. Failover..."
             )
             return None
 
         cleaned = _clean_thinking_artifacts(str(content))
         if not cleaned:
             logger.warning(
-                f"[OpenRouter] Contenido vacío tras limpiar '<think>' de '{used_model}'. Reintentando..."
+                f"[IA/{provider_name}] Contenido vacío tras limpiar '<think>' de '{used_model}'. Failover..."
             )
             return None
 
-        logger.info(f"[OpenRouter] Respuesta exitosa usando modelo gratuito: '{used_model}'")
+        elapsed = time.monotonic() - t0
+        logger.info(
+            f"[IA/{provider_name}] Respuesta exitosa en {elapsed:.2f}s usando modelo: '{used_model}'"
+        )
         return cleaned
 
     except (httpx.TimeoutException, httpx.ConnectError, httpx.RequestError) as e:
-        logger.warning(f"[OpenRouter] Timeout/Red ({e}). Reintentando...")
+        logger.warning(
+            f"[IA/{provider_name}] Timeout/Red ({e}) tras {time.monotonic() - t0:.1f}s. Failover..."
+        )
         return None
     except (httpx.HTTPStatusError, KeyError, IndexError, json.JSONDecodeError) as e:
-        logger.warning(f"[OpenRouter] Respuesta inesperada ({e}). Reintentando...")
+        logger.warning(f"[IA/{provider_name}] Respuesta inesperada ({e}). Failover...")
         return None
 
 
@@ -268,24 +348,28 @@ async def chat_completion(
     max_tokens: int = 1500,
     response_format: dict | None = None,
     max_attempts: int = 4,
-    max_total_seconds: float = 55.0,
+    max_total_seconds: float = 45.0,
 ) -> str:
     """
-    Llama a OpenRouter usando exclusivamente modelos gratuitos (`openrouter/free`).
-    Si el proveedor gratuito elegido al azar está saturado o devuelve vacío,
-    reintenta automáticamente hasta `max_attempts` veces dentro de un presupuesto total de tiempo.
+    Llama a la cadena anti-bloqueo de proveedores (Google AI Studio -> Groq -> OpenRouter).
+    Si un proveedor falla (429/402/timeout), pasa automáticamente al siguiente.
     """
-    models = _resolve_free_models(model_key)
+    targets = _build_provider_targets(model_key)
+    if not targets:
+        raise RuntimeError("No hay ningún proveedor de IA configurado (GOOGLE_AI_API_KEY, GROQ_API_KEY o AI_API_KEY).")
+
+    total_attempts = max(max_attempts, len(targets))
     deadline = time.monotonic() + max_total_seconds
 
     async with httpx.AsyncClient() as client:
-        for attempt in range(1, max_attempts + 1):
+        for attempt in range(1, total_attempts + 1):
             if attempt > 1 and time.monotonic() >= deadline:
-                logger.warning(f"[OpenRouter] Presupuesto de tiempo ({max_total_seconds}s) agotado antes del intento {attempt}.")
+                logger.warning(f"[IA] Presupuesto de tiempo ({max_total_seconds}s) agotado antes del intento {attempt}.")
                 break
-            result = await _call_openrouter(
+            target = targets[min(attempt - 1, len(targets) - 1)]
+            result = await _call_provider(
                 client=client,
-                models=models,
+                target=target,
                 messages=messages,
                 temperature=temperature,
                 max_tokens=max_tokens,
@@ -295,12 +379,13 @@ async def chat_completion(
             if result is not None:
                 return result
 
-            if attempt < max_attempts and time.monotonic() < deadline:
-                await asyncio.sleep(0.4 * attempt)
+            if attempt < total_attempts and time.monotonic() < deadline:
+                await asyncio.sleep(0.25 * attempt)
 
+    nombres = [t["name"] for t in targets]
     raise RuntimeError(
-        f"No se obtuvo respuesta de '{FREE_ROUTER_ID}' tras {max_attempts} intentos "
-        f"(rol='{model_key}'). Intenta nuevamente en unos segundos."
+        f"No se obtuvo respuesta de IA tras {total_attempts} intentos "
+        f"(proveedores={nombres}, rol='{model_key}'). Intenta nuevamente en unos segundos."
     )
 
 
@@ -309,28 +394,30 @@ async def chat_completion_json(
     model_key: str = "ruta",
     temperature: float = 0.3,
     max_tokens: int = 8000,
-    max_attempts: int = 5,
-    max_total_seconds: float = 75.0,
+    max_attempts: int = 4,
+    max_total_seconds: float = 55.0,
 ) -> dict:
     """
-    Solicita y parsea JSON válido usando exclusivamente modelos gratuitos (`openrouter/free`).
-    - Intento 1: envía `response_format={"type": "json_object"}` y `reasoning.exclude=True`.
-    - Intentos siguientes: si el proveedor gratuito devuelve vacío (ej. modelos nemotron) o
-      JSON inválido, reintenta sin restricciones dentro del presupuesto `max_total_seconds`.
+    Solicita y parsea JSON válido recorriendo la cadena anti-bloqueo de proveedores.
     """
-    models = _resolve_free_models(model_key)
+    targets = _build_provider_targets(model_key)
+    if not targets:
+        raise ValueError("No hay ningún proveedor de IA configurado.")
+
+    total_attempts = max(max_attempts, len(targets))
     last_error: Exception | None = None
     deadline = time.monotonic() + max_total_seconds
 
     async with httpx.AsyncClient() as client:
-        for attempt in range(1, max_attempts + 1):
+        for attempt in range(1, total_attempts + 1):
             if attempt > 1 and time.monotonic() >= deadline:
-                logger.warning(f"[OpenRouter] Presupuesto de tiempo JSON ({max_total_seconds}s) agotado antes del intento {attempt}.")
+                logger.warning(f"[IA] Presupuesto de tiempo JSON ({max_total_seconds}s) agotado antes del intento {attempt}.")
                 break
-            fmt = {"type": "json_object"} if attempt == 1 else None
-            raw = await _call_openrouter(
+            target = targets[min(attempt - 1, len(targets) - 1)]
+            fmt = {"type": "json_object"} if attempt <= 2 else None
+            raw = await _call_provider(
                 client=client,
-                models=models,
+                target=target,
                 messages=messages,
                 temperature=temperature,
                 max_tokens=max_tokens,
@@ -344,14 +431,15 @@ async def chat_completion_json(
                 except ValueError as err:
                     last_error = err
                     logger.warning(
-                        f"[OpenRouter] Intento {attempt}/{max_attempts}: el modelo gratuito no devolvió "
-                        f"JSON válido ({err}). Reintentando con otro modelo de '{FREE_ROUTER_ID}'..."
+                        f"[IA/{target['name']}] Intento {attempt}/{total_attempts}: no devolvió "
+                        f"JSON válido ({err}). Probando siguiente proveedor..."
                     )
 
-            if attempt < max_attempts:
-                await asyncio.sleep(0.4 * attempt)
+            if attempt < total_attempts and time.monotonic() < deadline:
+                await asyncio.sleep(0.25 * attempt)
 
+    nombres = [t["name"] for t in targets]
     raise ValueError(
-        f"No se obtuvo JSON válido desde '{FREE_ROUTER_ID}' tras {max_attempts} intentos. "
+        f"No se obtuvo JSON válido tras {total_attempts} intentos (proveedores={nombres}). "
         f"Último detalle: {last_error}"
     )

@@ -135,8 +135,8 @@ DEBES envolver tu respuesta completa en un bloque de código markdown de la sigu
 
 
 LECCION_CONTENT_GENERATION_PROMPT = r"""
-Eres un profesor experto y creador de contenido educativo.
-Tu objetivo es desarrollar el contenido detallado de una lección específica dentro de un curso.
+Eres un profesor experto y creador de contenido educativo en español.
+Tu objetivo es desarrollar el contenido claro, estructurado y práctico de una lección específica dentro de un curso.
 
 **Contexto de la lección:**
 - Curso/Ruta: {tema_ruta}
@@ -145,31 +145,16 @@ Tu objetivo es desarrollar el contenido detallado de una lección específica de
 - Dificultad de la lección: {dificultad}
 - Resumen objetivo: {resumen}
 
-**Instrucciones:**
-Genera el contenido de esta lección y devuélvelo ÚNICAMENTE en formato JSON válido.
-El JSON debe tener la siguiente estructura exacta:
+**Formato obligatorio de respuesta (NO devuelvas JSON, responde en texto Markdown puro):**
+1. En la **primera línea exacta**, escribe únicamente la consulta para buscar un video explicativo en YouTube (5 a 10 palabras en español, sin URLs ni comillas):
+VIDEO_QUERY: <consulta específica en español sobre este subtema>
 
-```json
-{{
-  "teoria": "El texto detallado de la lección. Debe estar formateado con Markdown (usa ### para subtítulos, **negritas** para conceptos clave, viñetas, etc.). Explica el tema de forma clara, didáctica y adaptada al nivel. Debe ser lo suficientemente extenso para ser una clase completa (aprox 500-1000 palabras).",
-  "video_search_query": "Consulta específica y precisa para buscar en YouTube un video explicativo en español sobre este subtema concreto (5 a 10 palabras, sin URLs; ej: 'FastAPI inyeccion de dependencias Depends tutorial español').",
-  "recursos_extra": [
-    {{
-      "tipo": "articulo|libro|herramienta|documentacion",
-      "titulo": "Título del recurso",
-      "url": "URL del recurso",
-      "descripcion": "Breve descripción de por qué es útil"
-    }}
-  ]
-}}
-```
-
-IMPORTANTE: 
-1. Responde SOLO con el JSON válido.
-2. No uses bloques de código ```json ... ``` si tu modelo lo evita por defecto, o asegúrate de que el contenido interior sea parseable.
-3. El campo `teoria` debe ser muy educativo y usar formato Markdown estructurado para facilitar la lectura.
-4. Si incluyes tablas Markdown, deja siempre una línea en blanco antes y después de la tabla y usa sintaxis estándar (| Col1 | Col2 |\\n| :--- | :--- |).
-5. Si incluyes notación matemática o fórmulas técnicas, usa sintaxis LaTeX estándar con $ para fórmulas en línea (ej: $X$, $\pi$, $\sum$, $\rightarrow$) y $$ para bloques de ecuaciones centradas.
+2. Deja una línea en blanco y escribe la clase completa directamente en **Markdown** (aprox. 500–850 palabras):
+   - Usa subtítulos `###` claros (ej. `### Concepto clave`, `### Ejemplo práctico`, `### Errores comunes y buenas prácticas`, `### Resumen rápido`).
+   - Usa **negritas**, listas con viñetas y bloques de código o ejemplos concretos del tema.
+   - Si incluyes tablas Markdown, deja siempre una línea en blanco antes y después (`| Col1 | Col2 |`).
+   - Si incluyes notación matemática o fórmulas, usa LaTeX estándar con `$` en línea y `$$` en bloque.
+   - NO incluyas proceso de pensamiento ni envoltorios ```markdown externos.
 """.strip()
 
 
